@@ -452,6 +452,31 @@
             "count": 1
           },
           {
+            "name": "hyperVGenerationV2Info",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "icon": "Info",
+              "text": "VM sizes of the v6/v7 series are supported only with Hyper-V generation V2. Generation V2 is selected automatically."
+            },
+            "visible": "[and(not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82'))), or(contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v6'), contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v7')))]"
+          },
+          {
+            "name": "hyperVGenerationV2Only",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Hyper-V generation",
+            "defaultValue": "V2",
+            "toolTip": "VM sizes of the v6/v7 series are supported only with Hyper-V generation V2.",
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "V2",
+                  "value": "V2"
+                }
+              ]
+            },
+            "visible": "[and(not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82'))), or(contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v6'), contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v7')))]"
+          },
+          {
             "name": "hyperVGeneration",
             "type": "Microsoft.Common.OptionsGroup",
             "label": "Hyper-V generation",
@@ -469,7 +494,7 @@
                 }
               ]
             },
-            "visible": "[not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82')))]"
+            "visible": "[and(not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82'))), not(or(contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v6'), contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v7'))))]"
           },
           {
             "name": "hyperVGenerationLocked",
@@ -1138,7 +1163,7 @@
       "msi" : "[steps('chkp-advanced').identityAccessManagement]",
       "diskType": "[if(contains('R81.10' , steps('chkp').cloudGuardVersion) , steps('chkp-advanced').VMDiskTypeOldVersions , steps('chkp-advanced').VMDiskType)]",
       "sourceImageVhdUri": "[coalesce(steps('chkp-advanced').sourceImageVhdUri, 'noCustomUri')]",
-      "hyperVGeneration": "[if(not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82'))), coalesce(steps('chkp').hyperVGeneration, 'V1'), coalesce(steps('chkp').hyperVGenerationLocked, 'V1'))]",
+      "hyperVGeneration": "[if(or(contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v6'), contains(coalesce(steps('chkp').R8210vmSizeUiBYOL, steps('chkp').R8210vmSizeUiMGMT25, steps('chkp').R8220vmSizeUiBYOL, steps('chkp').R8220vmSizeUiMGMT25, ''), '_v7')), coalesce(steps('chkp').hyperVGenerationV2Only, 'V2'), if(not(or(equals(steps('chkp').cloudGuardVersion, 'R81.10'), equals(steps('chkp').cloudGuardVersion, 'R81.20'), equals(steps('chkp').cloudGuardVersion, 'R82'))), coalesce(steps('chkp').hyperVGeneration, 'V1'), coalesce(steps('chkp').hyperVGenerationLocked, 'V1')))]",
       "enableApi": "[steps('chkp-advanced').enableApi]",
       "adminShell": "[steps('chkp-advanced').adminShell]",
       "tagsByResource": "[steps('tags').tagsByResource]",

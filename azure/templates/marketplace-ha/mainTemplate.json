@@ -1363,7 +1363,7 @@
       "publisher": "[variables('imagePublisher')]"
     },
     "planSelected": "[if(equals(variables('offer'), 'BYOL') , variables('planBYOL'), if(equals(variables('offer'), 'NGTP'), variables('planNGTP'), if(equals(variables('offer'), 'NGTP-V2'), variables('planNGTP-V2'), if(equals(variables('offer'), 'NGTX'), variables('planNGTX'), if(equals(variables('offer'), 'NGTX-V2'), variables('planNGTX-V2'), json('null'))))))]",
-    "gen2Suffix": "[if(equals(parameters('hyperVGeneration'), 'V2'), '-gen2', '')]",
+    "gen2Suffix": "[if(or(contains(toLower(parameters('vmSize')), '_v6'), contains(toLower(parameters('vmSize')), '_v7')), if(or(not(equals(parameters('hyperVGeneration'), 'V2')), contains(createArray('R8110', 'R8120', 'R82'), variables('osVersion')), not(equals(parameters('sourceImageVhdUri'), 'noCustomUri'))), substring('ERROR: VM sizes of the v6/v7 series require hyperVGeneration V2, a marketplace image (sourceImageVhdUri noCustomUri) and CloudGuard R82.10 or later', 1000, 1), '-gen2'), if(equals(parameters('hyperVGeneration'), 'V2'), '-gen2', ''))]",
     "plan": "[union(variables('planSelected'), createObject('name', concat(variables('planSelected').name, variables('gen2Suffix'))))]",
     "roleDefinitionIds": "[createArray(subscriptionResourceId('Microsoft.Authorization/roleDefinitions/', '9980e02c-c2be-4d73-94e8-173b1dc7cf3c'), subscriptionResourceId('Microsoft.Authorization/roleDefinitions/', 'acdd72a7-3385-48ef-bd42-f606fba81ae7'))]",
     "identity": "[json('{\"type\": \"SystemAssigned\"}')]",
@@ -1965,7 +1965,7 @@
             "storageAccountType": "Standard_LRS"
           }
         },
-        "hyperVGeneration": "[parameters('hyperVGeneration')]"
+        "hyperVGeneration": "[if(equals(variables('gen2Suffix'), '-gen2'), 'V2', 'V1')]"
       },
       "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Compute/images'), parameters('tagsByResource')['Microsoft.Compute/images'], json('{}')) ]"
     },

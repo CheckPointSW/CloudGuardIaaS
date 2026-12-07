@@ -1245,7 +1245,7 @@
       "publisher": "[variables('imagePublisher')]"
     },
     "planSelected": "[if(variables('isBlink'), if(equals(variables('offer'), 'BYOL'), variables('planBYOLBlink'), variables('planMGMT25Blink')), if(equals(variables('offer'), 'BYOL'), variables('planBYOL'), variables('planMGMT25')))]",
-    "gen2Suffix": "[if(equals(parameters('hyperVGeneration'), 'V2'), '-gen2', '')]",
+    "gen2Suffix": "[if(or(contains(toLower(parameters('vmSize')), '_v6'), contains(toLower(parameters('vmSize')), '_v7')), if(or(not(equals(parameters('hyperVGeneration'), 'V2')), contains(createArray('R8110', 'R8120', 'R82'), variables('osVersion')), not(equals(parameters('sourceImageVhdUri'), 'noCustomUri'))), substring('ERROR: VM sizes of the v6/v7 series require hyperVGeneration V2, a marketplace image (sourceImageVhdUri noCustomUri) and CloudGuard R82.10 or later', 1000, 1), '-gen2'), if(equals(parameters('hyperVGeneration'), 'V2'), '-gen2', ''))]",
     "plan": "[union(variables('planSelected'), createObject('name', concat(variables('planSelected').name, variables('gen2Suffix'))))]",
     "identity": "[if(parameters('msi'), json('{\"type\": \"SystemAssigned\"}'), json('null'))]",
     "publicIPAddressName": "[parameters('vmName')]",
@@ -1776,7 +1776,7 @@
             "storageAccountType": "Standard_LRS"
           }
         },
-        "hyperVGeneration": "[parameters('hyperVGeneration')]"
+        "hyperVGeneration": "[if(equals(variables('gen2Suffix'), '-gen2'), 'V2', 'V1')]"
       },
       "tags": "[if(contains(parameters('tagsByResource'), 'Microsoft.Compute/images'), parameters('tagsByResource')['Microsoft.Compute/images'], json('{}'))]"
     },
