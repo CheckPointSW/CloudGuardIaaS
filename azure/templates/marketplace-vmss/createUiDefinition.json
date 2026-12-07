@@ -1023,7 +1023,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1105,7 +1125,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1187,7 +1227,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1269,7 +1329,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1351,7 +1431,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1433,7 +1533,27 @@
                 "Standard_E32bds_v5",
                 "Standard_E48bds_v5",
                 "Standard_E64bds_v5",
-                "Standard_E96bds_v5"
+                "Standard_E96bds_v5",
+                "Standard_D2s_v6",
+                "Standard_D2ds_v6",
+                "Standard_D4s_v6",
+                "Standard_D4ds_v6",
+                "Standard_D8s_v6",
+                "Standard_D8ds_v6",
+                "Standard_D16s_v6",
+                "Standard_D16ds_v6",
+                "Standard_D32s_v6",
+                "Standard_D32ds_v6",
+                "Standard_D2s_v7",
+                "Standard_D2ds_v7",
+                "Standard_D4s_v7",
+                "Standard_D4ds_v7",
+                "Standard_D8s_v7",
+                "Standard_D8ds_v7",
+                "Standard_D16s_v7",
+                "Standard_D16ds_v7",
+                "Standard_D32s_v7",
+                "Standard_D32ds_v7"
               ]
             },
             "osPlatform": "Linux",
@@ -1443,6 +1563,31 @@
               "sku": "sg-ngtx"
             },
             "count": "[steps('chkp-advanced').vmCount]"
+          },
+          {
+            "name": "hyperVGenerationV2Info",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "icon": "Info",
+              "text": "VM sizes of the v6/v7 series are supported only with Hyper-V generation V2. Generation V2 is selected automatically."
+            },
+            "visible": "[and(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), or(contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v6'), contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v7')))]"
+          },
+          {
+            "name": "hyperVGenerationV2Only",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Hyper-V generation",
+            "defaultValue": "V2",
+            "toolTip": "VM sizes of the v6/v7 series are supported only with Hyper-V generation V2.",
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "V2",
+                  "value": "V2"
+                }
+              ]
+            },
+            "visible": "[and(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), or(contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v6'), contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v7')))]"
           },
           {
             "name": "hyperVGeneration",
@@ -1462,7 +1607,7 @@
                 }
               ]
             },
-            "visible": "[not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82')))]"
+            "visible": "[and(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), not(or(contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v6'), contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v7'))))]"
           },
           {
             "name": "hyperVGenerationLocked",
@@ -2534,7 +2679,7 @@
       "diskSizeGB": "[int(steps('chkp-advanced').diskSizeGB)]",
       "diskType": "[if(contains('R81.10' , steps('autoprovision').cloudGuardVersion) , steps('chkp-advanced').VMDiskTypeOldVersions , steps('chkp-advanced').VMDiskType)]",
       "sourceImageVhdUri": "[coalesce(steps('chkp-advanced').sourceImageVhdUri, 'noCustomUri')]",
-      "hyperVGeneration": "[if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1'))]",
+      "hyperVGeneration": "[if(or(contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v6'), contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v7')), coalesce(steps('autoprovision').hyperVGenerationV2Only, 'V2'), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))]",
       "virtualNetworkName": "[steps('network').virtualNetwork.name]",
       "virtualNetworkAddressPrefixes": "[steps('network').virtualNetwork.addressPrefixes]",
       "vnetNewOrExisting": "[steps('network').virtualNetwork.newOrExisting]",
