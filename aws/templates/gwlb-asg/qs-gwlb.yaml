@@ -540,6 +540,83 @@ Parameters:
       - r7iz.32xlarge
       - r7iz.metal-16xl
       - r7iz.metal-32xl
+      - c8a.large
+      - c8a.xlarge
+      - c8a.2xlarge
+      - c8a.4xlarge
+      - c8a.8xlarge
+      - c8a.12xlarge
+      - c8a.16xlarge
+      - c8a.24xlarge
+      - c8a.48xlarge
+      - c8a.metal-24xl
+      - c8a.metal-48xl
+      - c8i.large
+      - c8i.xlarge
+      - c8i.2xlarge
+      - c8i.4xlarge
+      - c8i.8xlarge
+      - c8i.12xlarge
+      - c8i.16xlarge
+      - c8i.24xlarge
+      - c8i.32xlarge
+      - c8i.48xlarge
+      - c8i.96xlarge
+      - c8i.metal-48xl
+      - c8i.metal-96xl
+      - c8in.large
+      - c8in.xlarge
+      - c8in.2xlarge
+      - c8in.4xlarge
+      - c8in.8xlarge
+      - c8in.12xlarge
+      - c8in.16xlarge
+      - c8in.24xlarge
+      - c8in.32xlarge
+      - c8in.48xlarge
+      - c8in.96xlarge
+      - c8ine.large
+      - c8ine.xlarge
+      - c8ine.2xlarge
+      - c8ine.4xlarge
+      - c8ine.8xlarge
+      - c8ine.12xlarge
+      - m8ine.large
+      - m8ine.xlarge
+      - m8ine.2xlarge
+      - m8ine.4xlarge
+      - m8ine.8xlarge
+      - m8ine.12xlarge
+      - r8i.large
+      - r8i.xlarge
+      - r8i.2xlarge
+      - r8i.4xlarge
+      - r8i.8xlarge
+      - r8i.12xlarge
+      - r8i.16xlarge
+      - r8i.24xlarge
+      - r8i.32xlarge
+      - r8i.48xlarge
+      - r8i.96xlarge
+      - r8i.metal-48xl
+      - r8i.metal-96xl
+      - m8a.large
+      - m8a.xlarge
+      - m8a.2xlarge
+      - m8a.4xlarge
+      - m8a.8xlarge
+      - m8a.12xlarge
+      - m8a.16xlarge
+      - m8a.24xlarge
+      - m8a.48xlarge
+      - r8a.xlarge
+      - r8a.2xlarge
+      - r8a.4xlarge
+      - r8a.8xlarge
+      - r8a.12xlarge
+      - r8a.16xlarge
+      - r8a.24xlarge
+      - r8a.48xlarge
     ConstraintDescription: Must be a valid EC2 instance type
   GatewaysMinSize:
     Description: The minimal number of Security Gateways.
@@ -833,6 +910,45 @@ Parameters:
       - r7iz.32xlarge
       - r7iz.metal-16xl
       - r7iz.metal-32xl
+      - c8i.large
+      - c8i.xlarge
+      - c8i.2xlarge
+      - c8i.4xlarge
+      - c8i.8xlarge
+      - c8i.12xlarge
+      - c8i.16xlarge
+      - c8i.24xlarge
+      - c8i.32xlarge
+      - c8i.48xlarge
+      - c8i.96xlarge
+      - c8in.large
+      - c8in.xlarge
+      - c8in.2xlarge
+      - c8in.4xlarge
+      - c8in.8xlarge
+      - c8in.12xlarge
+      - c8in.16xlarge
+      - c8in.24xlarge
+      - c8in.32xlarge
+      - c8in.48xlarge
+      - c8in.96xlarge
+      - m8a.large
+      - m8a.xlarge
+      - m8a.2xlarge
+      - m8a.4xlarge
+      - m8a.8xlarge
+      - m8a.12xlarge
+      - m8a.16xlarge
+      - m8a.24xlarge
+      - m8a.48xlarge
+      - r8a.xlarge
+      - r8a.2xlarge
+      - r8a.4xlarge
+      - r8a.8xlarge
+      - r8a.12xlarge
+      - r8a.16xlarge
+      - r8a.24xlarge
+      - r8a.48xlarge
     ConstraintDescription: Must be a valid EC2 instance type
   ManagementVersion:
     Description: The license to install on the Security Management Server.
