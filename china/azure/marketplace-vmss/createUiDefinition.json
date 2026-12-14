@@ -218,14 +218,12 @@
             ],
             "constraints": {
               "allowedSizes": [
-                "Standard_D2_v4",
                 "Standard_D4_v4",
                 "Standard_D8_v4",
                 "Standard_D16_v4",
                 "Standard_D32_v4",
                 "Standard_D48_v4",
                 "Standard_D64_v4",
-                "Standard_D2s_v4",
                 "Standard_D4s_v4",
                 "Standard_D8s_v4",
                 "Standard_D16s_v4",
@@ -277,14 +275,12 @@
             ],
             "constraints": {
               "allowedSizes": [
-                "Standard_D2_v4",
                 "Standard_D4_v4",
                 "Standard_D8_v4",
                 "Standard_D16_v4",
                 "Standard_D32_v4",
                 "Standard_D48_v4",
                 "Standard_D64_v4",
-                "Standard_D2s_v4",
                 "Standard_D4s_v4",
                 "Standard_D8s_v4",
                 "Standard_D16s_v4",
@@ -336,14 +332,12 @@
             ],
             "constraints": {
               "allowedSizes": [
-                "Standard_D2_v4",
                 "Standard_D4_v4",
                 "Standard_D8_v4",
                 "Standard_D16_v4",
                 "Standard_D32_v4",
                 "Standard_D48_v4",
                 "Standard_D64_v4",
-                "Standard_D2s_v4",
                 "Standard_D4s_v4",
                 "Standard_D8s_v4",
                 "Standard_D16s_v4",
@@ -395,14 +389,12 @@
             ],
             "constraints": {
               "allowedSizes": [
-                "Standard_D2_v4",
                 "Standard_D4_v4",
                 "Standard_D8_v4",
                 "Standard_D16_v4",
                 "Standard_D32_v4",
                 "Standard_D48_v4",
                 "Standard_D64_v4",
-                "Standard_D2s_v4",
                 "Standard_D4s_v4",
                 "Standard_D8s_v4",
                 "Standard_D16s_v4",
@@ -454,14 +446,12 @@
             ],
             "constraints": {
               "allowedSizes": [
-                "Standard_D2_v4",
                 "Standard_D4_v4",
                 "Standard_D8_v4",
                 "Standard_D16_v4",
                 "Standard_D32_v4",
                 "Standard_D48_v4",
                 "Standard_D64_v4",
-                "Standard_D2s_v4",
                 "Standard_D4s_v4",
                 "Standard_D8s_v4",
                 "Standard_D16s_v4",
