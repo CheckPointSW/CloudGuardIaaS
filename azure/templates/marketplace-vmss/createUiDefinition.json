@@ -3,7 +3,143 @@
   "handler": "Microsoft.Azure.CreateUIDef",
   "version": "0.1.2-preview",
   "parameters": {
+    "config": {
+      "basics": {
+        "subscription": {
+          "constraints": {
+            "validations": [
+              {
+                "isValid": "[or(equals(coalesce(basics('useExtendedZone'), 'No'), 'No'), equals(basics('edgeZonesProvider').registrationState, 'Registered'))]",
+                "message": "Register Microsoft.EdgeZones or choose No for Extended Zone."
+              }
+            ]
+          }
+        }
+      }
+    },
     "basics": [
+      {
+        "name": "edgeZonesProvider",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[concat(subscription().id, '/providers/Microsoft.EdgeZones?api-version=2021-04-01')]"
+        }
+      },
+      {
+        "name": "extendedZonesApi",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[if(equals(basics('edgeZonesProvider').registrationState, 'Registered'), concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones?api-version=2026-10-01'), concat(subscription().id, '?api-version=2022-12-01'))]"
+        }
+      },
+      {
+        "name": "extendedZoneRegistrationInfo",
+        "type": "Microsoft.Common.Section",
+        "visible": "[or(and(not(empty(basics('edgeZonesProvider').registrationState)), not(equals(basics('edgeZonesProvider').registrationState, 'Registered'))), and(equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), 0), not(greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0))))]",
+        "elements": [
+          {
+            "name": "message",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "icon": "Info",
+              "text": "[if(and(not(empty(basics('edgeZonesProvider').registrationState)), not(equals(basics('edgeZonesProvider').registrationState, 'Registered'))), 'Register Microsoft.EdgeZones to enable Extended Zone.', 'Register a site in this region to enable Extended Zone.')]"
+            }
+          }
+        ]
+      },
+      {
+        "name": "extendedZoneAvailabilityInfo",
+        "type": "Microsoft.Common.Section",
+        "visible": "[or(empty(basics('edgeZonesProvider').registrationState), and(equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(and(equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))))))))))]",
+        "elements": [
+          {
+            "name": "message",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "icon": "Info",
+              "text": "Unable to check Extended Zone availability. Check subscription access and retry."
+            }
+          }
+        ]
+      },
+      {
+        "name": "useExtendedZone",
+        "type": "Microsoft.Common.OptionsGroup",
+        "label": "Use an Azure Extended Zone",
+        "defaultValue": "No",
+        "toolTip": "Use a registered site in the selected parent region. Extended Zones do not support availability zones.",
+        "constraints": {
+          "allowedValues": [
+            {
+              "label": "No",
+              "value": "No"
+            },
+            {
+              "label": "Yes",
+              "value": "Yes"
+            }
+          ]
+        },
+        "visible": "[or(equals(basics('useExtendedZone'), 'Yes'), and(equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0)))]"
+      },
+      {
+        "name": "extendedZoneSkus",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[if(and(equals(basics('useExtendedZone'), 'Yes'), equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0)), concat(subscription().id, '/providers/Microsoft.Compute/skus?api-version=2021-07-01&$filter=location%20eq%20%27', location(), '%27&includeExtendedLocations=true'), concat(subscription().id, '?api-version=2022-12-01'))]"
+        }
+      },
+      {
+        "name": "extendedZone",
+        "type": "Microsoft.Common.DropDown",
+        "label": "Extended Zone",
+        "defaultValue": "Select an Extended Zone",
+        "toolTip": "Registered sites in the selected parent region.",
+        "constraints": {
+          "allowedValues": "[parse(if(empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(zone.properties.registrationState, 'Registered'), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), '[{\"label\":\"Select an Extended Zone\",\"value\":\"\"}]', concat('[{\"label\":\"Select an Extended Zone\",\"value\":\"\"},', skip(string(map(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(zone.properties.registrationState, 'Registered'), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))))), (zone) => parse(concat('{\"label\":', take(skip(string(split(zone.properties.displayName, decodeUriComponent('%00'))), 1), sub(length(string(split(zone.properties.displayName, decodeUriComponent('%00')))), 2)), ',\"value\":', take(skip(string(split(zone.name, decodeUriComponent('%00'))), 1), sub(length(string(split(zone.name, decodeUriComponent('%00')))), 2)), '}')))), 1))))]",
+          "required": true
+        },
+        "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0))]"
+      },
+      {
+        "name": "extendedZoneValidation",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Extended Zone selection",
+        "defaultValue": "Action required",
+        "readOnly": true,
+        "visible": "[and(not(or(equals(coalesce(basics('useExtendedZone'), 'No'), 'No'), and(empty(basics('extendedZonesApi').nextLink), equals(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(zone.name, basics('extendedZone')), equals(toLower(zone.properties.homeLocation), toLower(location())), equals(zone.properties.registrationState, 'Registered'), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), 1)))), or(not(empty(basics('extendedZone'))), not(and(equals(basics('useExtendedZone'), 'Yes'), equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0)))))]",
+        "constraints": {
+          "validations": [
+            {
+              "isValid": "[or(equals(coalesce(basics('useExtendedZone'), 'No'), 'No'), and(empty(basics('extendedZonesApi').nextLink), equals(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(zone.name, basics('extendedZone')), equals(toLower(zone.properties.homeLocation), toLower(location())), equals(zone.properties.registrationState, 'Registered'), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), 1)))]",
+              "message": "[if(and(equals(basics('useExtendedZone'), 'Yes'), equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0)), 'Select a registered site in the current region.', 'Choose No or change the region or subscription.')]"
+            },
+            {
+              "regex": "^.{1,64}$",
+              "message": "Use a status of 1-64 characters."
+            }
+          ]
+        },
+        "toolTip": "Change the setting above to meet the Extended Zone requirement."
+      },
+      {
+        "name": "extendedZoneInfo",
+        "type": "Microsoft.Common.Section",
+        "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(basics('edgeZonesProvider').registrationState, 'Registered'), not(equals(coalesce(basics('extendedZonesApi').value, 'Unavailable'), 'Unavailable')), empty(basics('extendedZonesApi').error), empty(basics('extendedZonesApi').nextLink), empty(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => not(equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name)))))), greater(length(filter(coalesce(basics('extendedZonesApi').value, parse('[]')), (zone) => and(equals(toLower(zone.properties.homeLocation), toLower(location())), equals(toLower(zone.id), toLower(concat(subscription().id, '/providers/Microsoft.EdgeZones/extendedZones/', zone.name))), equals(zone.properties.registrationState, 'Registered')))), 0))]",
+        "elements": [
+          {
+            "name": "message",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "icon": "Info",
+              "text": "For Extended Zone, use R81.20 or later, IPv4, an SSD and a compatible VNet."
+            }
+          }
+        ]
+      },
       {
         "name": "zoneInfo",
         "type": "Microsoft.Solutions.ArmApiControl",
@@ -20,11 +156,17 @@
         "toolTip": "Deploy the VMSS across availability zones for high availability and fault tolerance.",
         "constraints": {
           "allowedValues": [
-            { "label": "No", "value": "No" },
-            { "label": "Yes", "value": "Yes" }
+            {
+              "label": "No",
+              "value": "No"
+            },
+            {
+              "label": "Yes",
+              "value": "Yes"
+            }
           ]
         },
-        "visible": "[and(not(empty(basics('zoneInfo').value)), greater(int(if(greater(length(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))), 0), if(greater(length(first(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))).availabilityZoneMappings), 0), string(length(first(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))).availabilityZoneMappings)), '0'), '0')), 0))]"
+        "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), not(empty(basics('zoneInfo').value)), greater(int(if(greater(length(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))), 0), if(greater(length(first(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))).availabilityZoneMappings), 0), string(length(first(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))).availabilityZoneMappings)), '0'), '0')), 0))]"
       },
       {
         "name": "zonesDropdown",
@@ -34,12 +176,16 @@
         "multiselect": true,
         "selectAll": true,
         "filter": true,
-        "defaultValue": ["1", "2", "3"],
+        "defaultValue": [
+          "1",
+          "2",
+          "3"
+        ],
         "constraints": {
           "allowedValues": "[map(range(1, int(string(length(first(filter(basics('zoneInfo').value, (r) => equals(r.name, location()))).availabilityZoneMappings)))), (item) => parse(concat('{\"label\":\"Zone ', string(item), '\",\"value\":\"', string(item), '\"}')))]",
           "required": false
         },
-        "visible": "[equals(basics('availabilityZonesChoice'), 'Yes')]"
+        "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(basics('availabilityZonesChoice'), 'Yes'))]"
       },
       {
         "name": "CloudGuard VMSS settings text block",
@@ -137,7 +283,7 @@
               "regex": "^[a-z0-9A-Z_\\-]{1,30}$",
               "validationMessage": "Field cannot be empty. Only alphanumeric characters or '_'/'-' are allowed, and the name must be 1-30 characters long."
             }
-          }, 
+          },
           {
             "name": "mgmtIPaddress",
             "type": "Microsoft.Common.TextBox",
@@ -182,6 +328,27 @@
             }
           },
           {
+            "name": "extendedZoneVersionValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Extended Zone compatibility",
+            "defaultValue": "Action required",
+            "readOnly": true,
+            "visible": "[not(or(not(equals(basics('useExtendedZone'), 'Yes')), not(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(equals(basics('useExtendedZone'), 'Yes')), not(equals(steps('autoprovision').cloudGuardVersion, 'R81.10')))]",
+                  "message": "Select R81.20 or later for Extended Zone."
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "Change the setting above to meet the Extended Zone requirement."
+          },
+          {
             "name": "R80Offer",
             "type": "Microsoft.Common.DropDown",
             "label": "License type",
@@ -215,9 +382,57 @@
             }
           },
           {
+            "name": "extendedZoneSizeInfo",
+            "type": "Microsoft.Common.Section",
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), or(not(empty(basics('extendedZoneSkus').nextLink)), empty(map(filter(coalesce(basics('extendedZoneSkus').value, parse('[]')), (sku) => and(equals(sku.resourceType, 'virtualMachines'), contains(parse('[\"Standard_D4_v4\",\"Standard_D8_v4\",\"Standard_D16_v4\",\"Standard_D32_v4\",\"Standard_D48_v4\",\"Standard_D64_v4\",\"Standard_D4s_v4\",\"Standard_D8s_v4\",\"Standard_D16s_v4\",\"Standard_D32s_v4\",\"Standard_D48s_v4\",\"Standard_D64s_v4\",\"Standard_D2_v5\",\"Standard_D4_v5\",\"Standard_D8_v5\",\"Standard_D16_v5\",\"Standard_D32_v5\",\"Standard_D2s_v5\",\"Standard_D4s_v5\",\"Standard_D8s_v5\",\"Standard_D16s_v5\",\"Standard_D2d_v5\",\"Standard_D4d_v5\",\"Standard_D8d_v5\",\"Standard_D16d_v5\",\"Standard_D32d_v5\",\"Standard_D2ds_v5\",\"Standard_D4ds_v5\",\"Standard_D8ds_v5\",\"Standard_D16ds_v5\",\"Standard_D32ds_v5\",\"Standard_F2s\",\"Standard_F4s\",\"Standard_F8s\",\"Standard_F16s\",\"Standard_M8ms\",\"Standard_M16ms\",\"Standard_M32ms\",\"Standard_M64ms\",\"Standard_M64s\",\"Standard_F2\",\"Standard_F4\",\"Standard_F8\",\"Standard_F16\",\"Standard_E2bs_v5\",\"Standard_E4bs_v5\",\"Standard_E8bs_v5\",\"Standard_E16bs_v5\",\"Standard_E32bs_v5\",\"Standard_E48bs_v5\",\"Standard_E64bs_v5\",\"Standard_E96bs_v5\",\"Standard_E2bds_v5\",\"Standard_E4bds_v5\",\"Standard_E8bds_v5\",\"Standard_E16bds_v5\",\"Standard_E32bds_v5\",\"Standard_E48bds_v5\",\"Standard_E64bds_v5\",\"Standard_E96bds_v5\"]'), sku.name), greater(length(filter(coalesce(sku.locationInfo, parse('[]')), (info) => and(equals(toLower(info.location), toLower(location())), contains(coalesce(info.extendedLocations, parse('[]')), basics('extendedZone'))))), 0), empty(filter(coalesce(sku.restrictions, parse('[]')), (restriction) => and(equals(restriction.type, 'Location'), or(empty(restriction.values), contains(map(coalesce(restriction.values, parse('[]')), (restrictedLocation) => toLower(restrictedLocation)), toLower(location())))))), or(not(equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS')), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'PremiumIO'), equals(toLower(capability.value), 'true')))), 0)), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'HyperVGenerations'), contains(split(capability.value, ','), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))))), 0))), (availableSku) => availableSku.name))))]",
+            "elements": [
+              {
+                "name": "message",
+                "type": "Microsoft.Common.InfoBox",
+                "options": {
+                  "icon": "Info",
+                  "text": "No VM sizes available. Check the site, disk type, VM generation and subscription access."
+                }
+              }
+            ]
+          },
+          {
+            "name": "extendedZoneVmSize",
+            "type": "Microsoft.Common.DropDown",
+            "visible": "[equals(basics('useExtendedZone'), 'Yes')]",
+            "label": "Virtual machine size",
+            "defaultValue": "Standard_D4s_v4",
+            "toolTip": "VM sizes available for the selected site, subscription, disk type and VM generation.",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[map(filter(coalesce(basics('extendedZoneSkus').value, parse('[]')), (sku) => and(equals(sku.resourceType, 'virtualMachines'), contains(parse('[\"Standard_D4_v4\",\"Standard_D8_v4\",\"Standard_D16_v4\",\"Standard_D32_v4\",\"Standard_D48_v4\",\"Standard_D64_v4\",\"Standard_D4s_v4\",\"Standard_D8s_v4\",\"Standard_D16s_v4\",\"Standard_D32s_v4\",\"Standard_D48s_v4\",\"Standard_D64s_v4\",\"Standard_D2_v5\",\"Standard_D4_v5\",\"Standard_D8_v5\",\"Standard_D16_v5\",\"Standard_D32_v5\",\"Standard_D2s_v5\",\"Standard_D4s_v5\",\"Standard_D8s_v5\",\"Standard_D16s_v5\",\"Standard_D2d_v5\",\"Standard_D4d_v5\",\"Standard_D8d_v5\",\"Standard_D16d_v5\",\"Standard_D32d_v5\",\"Standard_D2ds_v5\",\"Standard_D4ds_v5\",\"Standard_D8ds_v5\",\"Standard_D16ds_v5\",\"Standard_D32ds_v5\",\"Standard_F2s\",\"Standard_F4s\",\"Standard_F8s\",\"Standard_F16s\",\"Standard_M8ms\",\"Standard_M16ms\",\"Standard_M32ms\",\"Standard_M64ms\",\"Standard_M64s\",\"Standard_F2\",\"Standard_F4\",\"Standard_F8\",\"Standard_F16\",\"Standard_E2bs_v5\",\"Standard_E4bs_v5\",\"Standard_E8bs_v5\",\"Standard_E16bs_v5\",\"Standard_E32bs_v5\",\"Standard_E48bs_v5\",\"Standard_E64bs_v5\",\"Standard_E96bs_v5\",\"Standard_E2bds_v5\",\"Standard_E4bds_v5\",\"Standard_E8bds_v5\",\"Standard_E16bds_v5\",\"Standard_E32bds_v5\",\"Standard_E48bds_v5\",\"Standard_E64bds_v5\",\"Standard_E96bds_v5\"]'), sku.name), greater(length(filter(coalesce(sku.locationInfo, parse('[]')), (info) => and(equals(toLower(info.location), toLower(location())), contains(coalesce(info.extendedLocations, parse('[]')), basics('extendedZone'))))), 0), empty(filter(coalesce(sku.restrictions, parse('[]')), (restriction) => and(equals(restriction.type, 'Location'), or(empty(restriction.values), contains(map(coalesce(restriction.values, parse('[]')), (restrictedLocation) => toLower(restrictedLocation)), toLower(location())))))), or(not(equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS')), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'PremiumIO'), equals(toLower(capability.value), 'true')))), 0)), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'HyperVGenerations'), contains(split(capability.value, ','), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))))), 0))), (availableSize) => parse(concat('{\"label\":\"', availableSize.name, '\",\"value\":\"', availableSize.name, '\"}')))]"
+            }
+          },
+          {
+            "name": "extendedZoneSizeValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Extended Zone compatibility",
+            "defaultValue": "Action required",
+            "readOnly": true,
+            "visible": "[not(or(not(equals(basics('useExtendedZone'), 'Yes')), empty(coalesce(steps('autoprovision').extendedZoneVmSize, '')), and(empty(basics('extendedZoneSkus').nextLink), contains(map(filter(coalesce(basics('extendedZoneSkus').value, parse('[]')), (sku) => and(equals(sku.resourceType, 'virtualMachines'), contains(parse('[\"Standard_D4_v4\",\"Standard_D8_v4\",\"Standard_D16_v4\",\"Standard_D32_v4\",\"Standard_D48_v4\",\"Standard_D64_v4\",\"Standard_D4s_v4\",\"Standard_D8s_v4\",\"Standard_D16s_v4\",\"Standard_D32s_v4\",\"Standard_D48s_v4\",\"Standard_D64s_v4\",\"Standard_D2_v5\",\"Standard_D4_v5\",\"Standard_D8_v5\",\"Standard_D16_v5\",\"Standard_D32_v5\",\"Standard_D2s_v5\",\"Standard_D4s_v5\",\"Standard_D8s_v5\",\"Standard_D16s_v5\",\"Standard_D2d_v5\",\"Standard_D4d_v5\",\"Standard_D8d_v5\",\"Standard_D16d_v5\",\"Standard_D32d_v5\",\"Standard_D2ds_v5\",\"Standard_D4ds_v5\",\"Standard_D8ds_v5\",\"Standard_D16ds_v5\",\"Standard_D32ds_v5\",\"Standard_F2s\",\"Standard_F4s\",\"Standard_F8s\",\"Standard_F16s\",\"Standard_M8ms\",\"Standard_M16ms\",\"Standard_M32ms\",\"Standard_M64ms\",\"Standard_M64s\",\"Standard_F2\",\"Standard_F4\",\"Standard_F8\",\"Standard_F16\",\"Standard_E2bs_v5\",\"Standard_E4bs_v5\",\"Standard_E8bs_v5\",\"Standard_E16bs_v5\",\"Standard_E32bs_v5\",\"Standard_E48bs_v5\",\"Standard_E64bs_v5\",\"Standard_E96bs_v5\",\"Standard_E2bds_v5\",\"Standard_E4bds_v5\",\"Standard_E8bds_v5\",\"Standard_E16bds_v5\",\"Standard_E32bds_v5\",\"Standard_E48bds_v5\",\"Standard_E64bds_v5\",\"Standard_E96bds_v5\"]'), sku.name), greater(length(filter(coalesce(sku.locationInfo, parse('[]')), (info) => and(equals(toLower(info.location), toLower(location())), contains(coalesce(info.extendedLocations, parse('[]')), basics('extendedZone'))))), 0), empty(filter(coalesce(sku.restrictions, parse('[]')), (restriction) => and(equals(restriction.type, 'Location'), or(empty(restriction.values), contains(map(coalesce(restriction.values, parse('[]')), (restrictedLocation) => toLower(restrictedLocation)), toLower(location())))))), or(not(equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS')), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'PremiumIO'), equals(toLower(capability.value), 'true')))), 0)), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'HyperVGenerations'), contains(split(capability.value, ','), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))))), 0))), (availableSku) => availableSku.name), steps('autoprovision').extendedZoneVmSize))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(equals(basics('useExtendedZone'), 'Yes')), empty(coalesce(steps('autoprovision').extendedZoneVmSize, '')), and(empty(basics('extendedZoneSkus').nextLink), contains(map(filter(coalesce(basics('extendedZoneSkus').value, parse('[]')), (sku) => and(equals(sku.resourceType, 'virtualMachines'), contains(parse('[\"Standard_D4_v4\",\"Standard_D8_v4\",\"Standard_D16_v4\",\"Standard_D32_v4\",\"Standard_D48_v4\",\"Standard_D64_v4\",\"Standard_D4s_v4\",\"Standard_D8s_v4\",\"Standard_D16s_v4\",\"Standard_D32s_v4\",\"Standard_D48s_v4\",\"Standard_D64s_v4\",\"Standard_D2_v5\",\"Standard_D4_v5\",\"Standard_D8_v5\",\"Standard_D16_v5\",\"Standard_D32_v5\",\"Standard_D2s_v5\",\"Standard_D4s_v5\",\"Standard_D8s_v5\",\"Standard_D16s_v5\",\"Standard_D2d_v5\",\"Standard_D4d_v5\",\"Standard_D8d_v5\",\"Standard_D16d_v5\",\"Standard_D32d_v5\",\"Standard_D2ds_v5\",\"Standard_D4ds_v5\",\"Standard_D8ds_v5\",\"Standard_D16ds_v5\",\"Standard_D32ds_v5\",\"Standard_F2s\",\"Standard_F4s\",\"Standard_F8s\",\"Standard_F16s\",\"Standard_M8ms\",\"Standard_M16ms\",\"Standard_M32ms\",\"Standard_M64ms\",\"Standard_M64s\",\"Standard_F2\",\"Standard_F4\",\"Standard_F8\",\"Standard_F16\",\"Standard_E2bs_v5\",\"Standard_E4bs_v5\",\"Standard_E8bs_v5\",\"Standard_E16bs_v5\",\"Standard_E32bs_v5\",\"Standard_E48bs_v5\",\"Standard_E64bs_v5\",\"Standard_E96bs_v5\",\"Standard_E2bds_v5\",\"Standard_E4bds_v5\",\"Standard_E8bds_v5\",\"Standard_E16bds_v5\",\"Standard_E32bds_v5\",\"Standard_E48bds_v5\",\"Standard_E64bds_v5\",\"Standard_E96bds_v5\"]'), sku.name), greater(length(filter(coalesce(sku.locationInfo, parse('[]')), (info) => and(equals(toLower(info.location), toLower(location())), contains(coalesce(info.extendedLocations, parse('[]')), basics('extendedZone'))))), 0), empty(filter(coalesce(sku.restrictions, parse('[]')), (restriction) => and(equals(restriction.type, 'Location'), or(empty(restriction.values), contains(map(coalesce(restriction.values, parse('[]')), (restrictedLocation) => toLower(restrictedLocation)), toLower(location())))))), or(not(equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS')), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'PremiumIO'), equals(toLower(capability.value), 'true')))), 0)), greater(length(filter(coalesce(sku.capabilities, parse('[]')), (capability) => and(equals(capability.name, 'HyperVGenerations'), contains(split(capability.value, ','), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))))), 0))), (availableSku) => availableSku.name), steps('autoprovision').extendedZoneVmSize)))]",
+                  "message": "Select an available VM size for this disk and VM generation."
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "Change the setting above to meet the Extended Zone requirement."
+          },
+          {
             "name": "R8110vmSizeUiBYOL",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -299,7 +514,7 @@
           {
             "name": "R8110vmSizeUiNGTP",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -381,7 +596,7 @@
           {
             "name": "R8110vmSizeUiNGTX",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -463,7 +678,7 @@
           {
             "name": "R8120vmSizeUiBYOL",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -545,7 +760,7 @@
           {
             "name": "R8120vmSizeUiNGTP",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -627,7 +842,7 @@
           {
             "name": "R8120vmSizeUiNGTX",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -709,7 +924,7 @@
           {
             "name": "R82vmSizeUiBYOL",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -791,7 +1006,7 @@
           {
             "name": "R82vmSizeUiNGTP",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -873,7 +1088,7 @@
           {
             "name": "R82vmSizeUiNGTX",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -955,7 +1170,7 @@
           {
             "name": "R8210vmSizeUiBYOL",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1057,7 +1272,7 @@
           {
             "name": "R8210vmSizeUiNGTP",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1159,7 +1374,7 @@
           {
             "name": "R8210vmSizeUiNGTX",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.10'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1261,7 +1476,7 @@
           {
             "name": "R8220vmSizeUiBYOL",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1363,7 +1578,7 @@
           {
             "name": "R8220vmSizeUiNGTP",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, '(NGTP)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1465,7 +1680,7 @@
           {
             "name": "R8220vmSizeUiNGTX",
             "type": "Microsoft.Compute.SizeSelector",
-            "visible": "[and(equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('autoprovision').cloudGuardVersion, 'R82.20'), contains(steps('autoprovision').R80Offer, '(NGTX)'))]",
             "label": "Virtual machine size",
             "toolTip": "The VM size of the Security Gateway",
             "recommendedSizes": [
@@ -1642,7 +1857,6 @@
               "hideConfirmation": false
             }
           }
-          
         ]
       },
       {
@@ -1732,8 +1946,14 @@
             "toolTip": "Orchestration mode for the scale set. Uniform manages the instances as one identical group; Flexible manages them as individual standard VMs, allowing per-instance control and explicit fault-domain/zone placement. The mode is set at creation and cannot be changed after deployment. See https://learn.microsoft.com/azure/virtual-machine-scale-sets/virtual-machine-scale-sets-orchestration-modes.",
             "constraints": {
               "allowedValues": [
-                { "label": "Uniform", "value": "Uniform" },
-                { "label": "Flexible", "value": "Flexible" }
+                {
+                  "label": "Uniform",
+                  "value": "Uniform"
+                },
+                {
+                  "label": "Flexible",
+                  "value": "Flexible"
+                }
               ]
             }
           },
@@ -1745,13 +1965,22 @@
             "toolTip": "Number of fault domains for the Flexible scale set. Not available when availability zones are selected, zonal Flexible deployments are locked to a fault domain count of 1. See https://learn.microsoft.com/azure/virtual-machine-scale-sets/virtual-machine-scale-sets-manage-fault-domains.",
             "constraints": {
               "allowedValues": [
-                { "label": "1", "value": "1" },
-                { "label": "2", "value": "2" },
-                { "label": "3", "value": "3" }
+                {
+                  "label": "1",
+                  "value": "1"
+                },
+                {
+                  "label": "2",
+                  "value": "2"
+                },
+                {
+                  "label": "3",
+                  "value": "3"
+                }
               ],
               "required": false
             },
-            "visible": "[and(equals(steps('chkp-advanced').orchestrationMode, 'Flexible'), not(equals(basics('availabilityZonesChoice'), 'Yes')))]"
+            "visible": "[and(equals(steps('chkp-advanced').orchestrationMode, 'Flexible'), or(equals(basics('useExtendedZone'), 'Yes'), not(equals(basics('availabilityZonesChoice'), 'Yes'))))]"
           },
           {
             "name": "adminEmail",
@@ -2262,6 +2491,27 @@
             }
           },
           {
+            "name": "extendedZoneDiskValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Extended Zone compatibility",
+            "defaultValue": "Action required",
+            "readOnly": true,
+            "visible": "[not(or(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS'), equals(steps('chkp-advanced').VMDiskType, 'StandardSSD_LRS')))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('chkp-advanced').VMDiskType, 'Premium_LRS'), equals(steps('chkp-advanced').VMDiskType, 'StandardSSD_LRS'))]",
+                  "message": "Select Premium SSD or Standard SSD."
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "Change the setting above to meet the Extended Zone requirement."
+          },
+          {
             "name": "VMDiskTypeOldVersions",
             "type": "Microsoft.Common.OptionsGroup",
             "label": "VM disk type",
@@ -2393,7 +2643,334 @@
                   "requireContiguousAddresses": false
                 }
               }
+            },
+            "visible": "[not(equals(basics('useExtendedZone'), 'Yes'))]"
+          },
+          {
+            "name": "extendedZoneVnetsApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(equals(basics('useExtendedZone'), 'Yes'), concat(subscription().id, '/providers/Microsoft.Network/virtualNetworks?api-version=2024-05-01'), concat(subscription().id, '?api-version=2022-12-01'))]"
             }
+          },
+          {
+            "name": "extendedZoneVirtualNetwork",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Virtual network",
+            "toolTip": "Create a VNet or select a regional or Extended Zone VNet in the parent region.",
+            "filter": true,
+            "constraints": {
+              "allowedValues": "[parse(concat('[{\"label\":\"(New) virtual network\",\"value\":\"new\"}', if(empty(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name)))))), '', ','), skip(string(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (item) => parse(concat('{\"label\":\"', concat(item.name, ' (', first(skip(split(item.id, '/'), 4)), ')'), '\",\"value\":\"', item.id, '\"}')))), 1)))]",
+              "required": true
+            },
+            "visible": "[equals(basics('useExtendedZone'), 'Yes')]",
+            "defaultValue": "(New) virtual network"
+          },
+          {
+            "name": "extendedZoneNewVnetApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(and(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')), not(empty(resourceGroup().name)), not(empty(steps('network').extendedZoneNewVnetName))), concat(subscription().id, '/resources?api-version=2021-04-01&$filter=', encodeUriComponent(concat('resourceGroup eq ', decodeUriComponent('%27'), replace(coalesce(resourceGroup().name, ''), decodeUriComponent('%27'), concat(decodeUriComponent('%27'), decodeUriComponent('%27'))), decodeUriComponent('%27'), ' and resourceType eq ', decodeUriComponent('%27'), 'Microsoft.Network/virtualNetworks', decodeUriComponent('%27'), ' and name eq ', decodeUriComponent('%27'), replace(coalesce(steps('network').extendedZoneNewVnetName, ''), decodeUriComponent('%27'), concat(decodeUriComponent('%27'), decodeUriComponent('%27'))), decodeUriComponent('%27')))), concat(subscription().id, '?api-version=2022-12-01'))]"
+            }
+          },
+          {
+            "name": "extendedZoneNewVnetName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Virtual network name",
+            "defaultValue": "vnet01",
+            "toolTip": "Virtual network name",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}[a-zA-Z0-9_]$",
+                  "message": "Use 2-64 characters: letters, numbers, underscores, periods or hyphens."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(not(equals(coalesce(coalesce(steps('network').extendedZoneNewVnetApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneNewVnetApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneNewVnetApi, parse('{}')).nextLink), empty(filter(coalesce(coalesce(steps('network').extendedZoneNewVnetApi, parse('{}')).value, parse('[]')), (vnet) => not(equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', resourceGroup().name, '/providers/Microsoft.Network/virtualNetworks/', steps('network').extendedZoneNewVnetName))))))))]",
+                  "message": "Cannot confirm this VNet name. Check access to the target resource group and retry."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), empty(coalesce(coalesce(steps('network').extendedZoneNewVnetApi, parse('{}')).value, parse('[]'))))]",
+                  "message": "A VNet with this name already exists in the resource group."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneNewVnetPrefix",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Virtual network address space",
+            "defaultValue": "10.0.0.0/16",
+            "toolTip": "Virtual network address space",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/([0-9]|1[0-9]|2[0-9])$",
+                  "message": "Enter an IPv4 network in CIDR format."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), equals(mod(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '32')))))), 0))]",
+                  "message": "Use the network address for this CIDR range."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), lessOrEquals(min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '32'))), 28))]",
+                  "message": "Use a VNet prefix of /28 or larger."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneNewFrontendName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "VMSS Frontend subnet",
+            "defaultValue": "VMSS-Frontend",
+            "toolTip": "VMSS Frontend subnet",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$",
+                  "message": "Use 1-80 characters: letters, numbers, underscores, periods or hyphens."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneNewFrontendPrefix",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Frontend subnet address range",
+            "defaultValue": "10.0.1.0/24",
+            "toolTip": "Frontend subnet address range",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/([0-9]|1[0-9]|2[0-9])$",
+                  "message": "Enter an IPv4 network in CIDR format."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), equals(mod(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '32')))))), 0))]",
+                  "message": "Use the network address for this CIDR range."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(greaterOrEquals(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0')))), add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0'))))), lessOrEquals(add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '32')))))), add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '32')))))))))]",
+                  "message": "The subnet must be inside the virtual network address space."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), greaterOrEquals(sub(first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '32'))))), 5), add(int(if(and(not(empty(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''))), lessOrEquals(length(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''), '2')), 0)))]",
+                  "message": "Choose a subnet with enough addresses for the maximum gateway count."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneNewBackendName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "VMSS Backend subnet",
+            "defaultValue": "VMSS-Backend",
+            "toolTip": "VMSS Backend subnet",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$",
+                  "message": "Use 1-80 characters: letters, numbers, underscores, periods or hyphens."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), not(equals(toLower(steps('network').extendedZoneNewBackendName), toLower(steps('network').extendedZoneNewFrontendName))))]",
+                  "message": "Use a different name for each subnet."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneNewBackendPrefix",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Backend subnet address range",
+            "defaultValue": "10.0.2.0/24",
+            "toolTip": "Backend subnet address range",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/([0-9]|1[0-9]|2[0-9])$",
+                  "message": "Enter an IPv4 network in CIDR format."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), equals(mod(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '32')))))), 0))]",
+                  "message": "Use the network address for this CIDR range."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(greaterOrEquals(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0')))), add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0'))))), lessOrEquals(add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '32')))))), add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewVnetPrefix), '0.0.0.0/32', steps('network').extendedZoneNewVnetPrefix), '/')), ''), '32')))))))))]",
+                  "message": "The subnet must be inside the virtual network address space."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), greaterOrEquals(sub(first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '32'))))), 5), add(int(if(and(not(empty(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''))), lessOrEquals(length(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(coalesce(steps('chkp-advanced').maxVmCount, '2'), ''), '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0))))]",
+                  "message": "Choose a subnet with enough addresses for the maximum gateway count."
+                },
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), or(lessOrEquals(add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), ''), '32')))))), add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0'))))), lessOrEquals(add(add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 3)), ''), '0')))), first(skip(parse('[4294967296,2147483648,1073741824,536870912,268435456,134217728,67108864,33554432,16777216,8388608,4194304,2097152,1048576,524288,262144,131072,65536,32768,16384,8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1]'), min(32, int(if(and(not(empty(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''))), lessOrEquals(length(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '')), 2), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), ''), '32')))))), add(add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 0)), ''), '0')), 16777216), mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 1)), ''), '0')), 65536)), add(mul(int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 2)), ''), '0')), 256), int(if(and(not(empty(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''))), lessOrEquals(length(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(first(skip(split(first(split(if(empty(steps('network').extendedZoneNewFrontendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewFrontendPrefix), '/')), '.'), 3)), ''), '0')))))))]",
+                  "message": "Frontend and backend subnet ranges must not overlap."
+                }
+              ]
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))]"
+          },
+          {
+            "name": "extendedZoneVnetApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))))))), concat(coalesce(steps('network').extendedZoneVirtualNetwork, ''), '?api-version=2024-05-01'), concat(subscription().id, '?api-version=2022-12-01'))]"
+            }
+          },
+          {
+            "name": "extendedZoneVnetValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Virtual network validation",
+            "defaultValue": "Check network selection",
+            "readOnly": true,
+            "visible": "[not(or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded'))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')))]",
+                  "message": "[if(or(not(empty(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).error)), not(empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error)), not(empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink))), 'Cannot read the VNet list. Check access and retry.', if(empty(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), 'Loading VNet data. Check access if this persists.', 'Select a VNet in the current subscription and region.'))]"
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "Regional and Extended Zone VNets are listed for the selected parent region."
+          },
+          {
+            "name": "extendedZoneVnetUsage",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded'))), concat(coalesce(steps('network').extendedZoneVirtualNetwork, ''), '/usages?api-version=2024-05-01'), concat(subscription().id, '?api-version=2022-12-01'))]"
+            }
+          },
+          {
+            "name": "extendedZoneSubnetInfo",
+            "type": "Microsoft.Common.Section",
+            "visible": "[and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), or(not(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).nextLink))), empty(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), 0))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations)))), and(not(empty(steps('network').extendedZoneFrontendSubnet)), empty(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet)))))))]",
+            "elements": [
+              {
+                "name": "message",
+                "type": "Microsoft.Common.InfoBox",
+                "options": {
+                  "icon": "Info",
+                  "text": "[if(not(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).nextLink))), if(not(empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).error)), 'Cannot read subnet availability. Check access and retry.', 'Loading subnet availability. Check access if this persists.'), 'Choose two IPv4 subnets with enough free addresses for the maximum gateway count.')]"
+                }
+              }
+            ]
+          },
+          {
+            "name": "extendedZoneFrontendSubnet",
+            "type": "Microsoft.Common.DropDown",
+            "label": "VMSS Frontend subnet",
+            "toolTip": "Select a different IPv4 subnet for each interface, with capacity for the maximum gateway count.",
+            "filter": true,
+            "constraints": {
+              "allowedValues": "[if(empty(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), 0))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations)))), parse('[{\"label\":\"No compatible subnets\",\"value\":\"\"}]'), map(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), 0))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"value\":\"', item.name, '\"}'))))]",
+              "required": true
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))]"
+          },
+          {
+            "name": "extendedZoneFrontendSubnetValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Frontend subnet validation",
+            "defaultValue": "Check subnet selection",
+            "readOnly": true,
+            "visible": "[not(or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), empty(steps('network').extendedZoneFrontendSubnet), and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), 0))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => equals(subnet.name, steps('network').extendedZoneFrontendSubnet)))))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), empty(steps('network').extendedZoneFrontendSubnet), and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), 0))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => equals(subnet.name, steps('network').extendedZoneFrontendSubnet))))))]",
+                  "message": "[if(and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).nextLink))), 'Select a different IPv4 subnet with enough free addresses.', 'Cannot verify subnet availability. Wait for loading or check access.')]"
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "The backend also needs an address for the internal load balancer."
+          },
+          {
+            "name": "extendedZoneBackendSubnet",
+            "type": "Microsoft.Common.DropDown",
+            "label": "VMSS Backend subnet",
+            "toolTip": "Select a different IPv4 subnet for each interface, with capacity for the maximum gateway count.",
+            "filter": true,
+            "constraints": {
+              "allowedValues": "[if(empty(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet)))), parse('[{\"label\":\"No compatible subnets\",\"value\":\"\"}]'), map(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (item) => parse(concat('{\"label\":\"', item.name, '\",\"value\":\"', item.name, '\"}'))))]",
+              "required": true
+            },
+            "visible": "[and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))]"
+          },
+          {
+            "name": "extendedZoneBackendSubnetValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Backend subnet validation",
+            "defaultValue": "Check subnet selection",
+            "readOnly": true,
+            "visible": "[not(or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), empty(steps('network').extendedZoneBackendSubnet), and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet)))))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new')))), empty(steps('network').extendedZoneBackendSubnet), and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))))))]",
+                  "message": "[if(and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).nextLink))), 'Select a different IPv4 subnet with enough free addresses.', 'Cannot verify subnet availability. Wait for loading or check access.')]"
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "The backend also needs an address for the internal load balancer."
+          },
+          {
+            "name": "extendedZoneAvailableIps",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(and(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))))))), concat(coalesce(steps('network').extendedZoneVirtualNetwork, ''), '/checkIPAddressAvailability?api-version=2024-05-01&ipAddress=', first(split(coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))), parse('{}')).properties, parse('{}')).addressPrefix, first(coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))), parse('{}')).properties, parse('{}')).addressPrefixes, parse('[]'))), ''), '/'))), concat(subscription().id, '?api-version=2022-12-01'))]"
+            }
+          },
+          {
+            "name": "extendedZoneBackendIpValidation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Backend IPv4 validation",
+            "defaultValue": "Check available addresses",
+            "readOnly": true,
+            "visible": "[and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), not(empty(steps('network').extendedZoneBackendSubnet)), not(or(not(and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))))), and(and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))))), not(empty(coalesce(coalesce(steps('network').extendedZoneAvailableIps, parse('{}')).availableIPAddresses, parse('[]'))))))))]",
+            "constraints": {
+              "validations": [
+                {
+                  "isValid": "[or(not(and(and(equals(basics('useExtendedZone'), 'Yes'), not(empty(steps('network').extendedZoneVirtualNetwork)), not(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'))), and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))))), and(and(and(and(not(equals(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, 'Unavailable'), 'Unavailable')), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).error), empty(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).nextLink)), not(empty(filter(filter(coalesce(coalesce(steps('network').extendedZoneVnetsApi, parse('{}')).value, parse('[]')), (vnet) => and(equals(toLower(vnet.location), toLower(location())), equals(toLower(vnet.id), toLower(concat(subscription().id, '/resourceGroups/', first(skip(split(vnet.id, '/'), 4)), '/providers/Microsoft.Network/virtualNetworks/', vnet.name))))), (vnet) => equals(toLower(vnet.id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, '')))))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).id), toLower(coalesce(steps('network').extendedZoneVirtualNetwork, ''))), equals(toLower(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).location), toLower(location())), equals(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).provisioningState, 'Succeeded')), not(empty(filter(filter(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => and(not(contains(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), ':')), lessOrEquals(int(last(split(coalesce(subnet.properties.addressPrefix, first(coalesce(subnet.properties.addressPrefixes, parse('[]'))), '::/128'), '/'))), 29), contains(map(filter(coalesce(coalesce(steps('network').extendedZoneVnetUsage, parse('{}')).value, parse('[]')), (usage) => greaterOrEquals(sub(int(usage.limit), int(usage.currentValue)), add(int(coalesce(steps('chkp-advanced').maxVmCount, '2')), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), 1, 0)))), (usage) => toLower(usage.id)), toLower(subnet.id)), empty(subnet.properties.delegations))), (subnet) => not(equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))))), not(empty(coalesce(coalesce(steps('network').extendedZoneAvailableIps, parse('{}')).availableIPAddresses, parse('[]'))))))]",
+                  "message": "[if(not(empty(coalesce(steps('network').extendedZoneAvailableIps, parse('{}')).error)), 'Cannot check backend IPv4 availability. Check access and retry.', if(equals(coalesce(coalesce(steps('network').extendedZoneAvailableIps, parse('{}')).availableIPAddresses, 'Unavailable'), 'Unavailable'), 'Checking backend IPv4 availability. Check access if this persists.', 'No free backend IPv4 address is available.'))]"
+                },
+                {
+                  "regex": "^.{1,64}$",
+                  "message": "Use a status of 1-64 characters."
+                }
+              ]
+            },
+            "toolTip": "The address is used by the internal load balancer."
           },
           {
             "name": "enableIpv6",
@@ -2403,18 +2980,24 @@
             "defaultValue": "No (IPv4 only)",
             "constraints": {
               "allowedValues": [
-                { "label": "No (IPv4 only)", "value": false },
-                { "label": "Yes (IPv4 + IPv6)", "value": true }
+                {
+                  "label": "No (IPv4 only)",
+                  "value": false
+                },
+                {
+                  "label": "Yes (IPv4 + IPv6)",
+                  "value": true
+                }
               ],
               "required": true
             },
-            "visible": true
+            "visible": "[not(equals(basics('useExtendedZone'), 'Yes'))]"
           },
           {
             "name": "ipv6Section",
             "type": "Microsoft.Common.Section",
             "label": "IPv6 Configuration",
-            "visible": "[steps('network').enableIpv6]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6)]",
             "elements": [
               {
                 "name": "virtualNetworkIpv6AddressPrefix",
@@ -2423,7 +3006,7 @@
                 "defaultValue": "ace:cab:deca::/48",
                 "toolTip": "IPv6 address prefix for the virtual network (e.g., ace:cab:deca::/48)",
                 "constraints": {
-                  "required": "[and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
+                  "required": "[and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
                   "regex": "^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:((:[0-9A-Fa-f]{1,4}){1,6})|((:[0-9A-Fa-f]{1,4}){1,7}|:))/(4[8-9]|5[0-9]|6[0-4])$",
                   "validationMessage": "Enter a valid IPv6 CIDR (e.g., ace:cab:deca::/48)"
                 },
@@ -2436,7 +3019,7 @@
                 "defaultValue": "ace:cab:deca:deed::/64",
                 "toolTip": "IPv6 address prefix for the frontend subnet (e.g., ace:cab:deca:deed::/64)",
                 "constraints": {
-                  "required": "[and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
+                  "required": "[and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
                   "regex": "^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:((:[0-9A-Fa-f]{1,4}){1,6})|((:[0-9A-Fa-f]{1,4}){1,7}|:))/64$",
                   "validationMessage": "Enter a valid IPv6 CIDR (e.g., ace:cab:deca:deed::/64)"
                 },
@@ -2449,7 +3032,7 @@
                 "defaultValue": "ace:cab:deca:deee::/64",
                 "toolTip": "IPv6 address prefix for the backend subnet (e.g., ace:cab:deca:deee::/64)",
                 "constraints": {
-                  "required": "[and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
+                  "required": "[and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new'))]",
                   "regex": "^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:((:[0-9A-Fa-f]{1,4}){1,6})|((:[0-9A-Fa-f]{1,4}){1,7}|:))/64$",
                   "validationMessage": "Enter a valid IPv6 CIDR (e.g., ace:cab:deca:deee::/64)"
                 },
@@ -2462,7 +3045,7 @@
                 "defaultValue": "ace:cab:deca:deee::a",
                 "toolTip": "Static IPv6 address for the Internal Load Balancer frontend in the backend subnet (no CIDR). Required only when enabling IPv6 with an existing VNet; for a new VNet the template derives or defaults this value.",
                 "constraints": {
-                  "required": "[and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'existing'))]",
+                  "required": "[and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'existing'))]",
                   "regex": "^([0-9A-Fa-f]{0,4}:){1,7}[0-9A-Fa-f]{0,4}$",
                   "validationMessage": "Enter a valid IPv6 address (no CIDR)"
                 },
@@ -2549,7 +3132,7 @@
               ],
               "required": true
             },
-            "visible": true
+            "visible": "[not(equals(basics('useExtendedZone'), 'Yes'))]"
           },
           {
             "name": "addStorageAccountIpRules",
@@ -2570,7 +3153,7 @@
               ],
               "required": "[equals(steps('network').storageAccountDeployMode, 'New')]"
             },
-            "visible": "[equals(steps('network').storageAccountDeployMode, 'New')]"
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('network').storageAccountDeployMode, 'New'))]"
           },
           {
             "name": "existingStorageAccount",
@@ -2582,12 +3165,12 @@
             "constraints": {
               "required": "[equals(steps('network').storageAccountDeployMode, 'Existing')]"
             },
-            "visible": "[equals(steps('network').storageAccountDeployMode, 'Existing')]"
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('network').storageAccountDeployMode, 'Existing'))]"
           },
           {
             "name": "infoExistingStorageAccount",
             "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('network').storageAccountDeployMode, 'Existing')]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('network').storageAccountDeployMode, 'Existing'))]",
             "options": {
               "icon": "Info",
               "text": "The Storage Account must allow network access from the Serial Console feature, for more information - Serial Console Security.",
@@ -2597,7 +3180,7 @@
           {
             "name": "infoManagedStorageAccount",
             "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('network').storageAccountDeployMode, 'Managed')]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('network').storageAccountDeployMode, 'Managed'))]",
             "options": {
               "icon": "Info",
               "text": "Azure will use a managed Storage Account for the deployment, no additional configuration is required."
@@ -2606,7 +3189,7 @@
           {
             "name": "warningNoneStorageAccount",
             "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('network').storageAccountDeployMode, 'None')]",
+            "visible": "[and(not(equals(basics('useExtendedZone'), 'Yes')), equals(steps('network').storageAccountDeployMode, 'None'))]",
             "options": {
               "icon": "Warning",
               "text": "Please note that deploying without a Storage Account will not allow you to use the Serial Console feature. For more information - Azure Serial Console.",
@@ -2648,6 +3231,7 @@
     ],
     "outputs": {
       "location": "[location()]",
+      "extendedZone": "[if(equals(coalesce(basics('useExtendedZone'), 'No'), 'No'), 'None', coalesce(basics('extendedZone'), ''))]",
       "authenticationType": "[basics('auth').authenticationType]",
       "adminPassword": "[basics('auth').password]",
       "sshPublicKey": "[basics('auth').sshPublicKey]",
@@ -2672,7 +3256,7 @@
       "ilbLoadDistribution": "[steps('chkp-advanced').ilbLoadDistribution]",
       "customMetrics": "[steps('chkp-advanced').customMetrics]",
       "cloudGuardVersion": "[concat(steps('autoprovision').cloudGuardVersion, ' - ', coalesce(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
-      "vmSize": "[coalesce(steps('autoprovision').R8110vmSizeUiBYOL, steps('autoprovision').R8110vmSizeUiNGTP, steps('autoprovision').R8110vmSizeUiNGTX , steps('autoprovision').R8120vmSizeUiBYOL, steps('autoprovision').R8120vmSizeUiNGTP, steps('autoprovision').R8120vmSizeUiNGTX, steps('autoprovision').R82vmSizeUiBYOL, steps('autoprovision').R82vmSizeUiNGTP, steps('autoprovision').R82vmSizeUiNGTX, steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX)]",
+      "vmSize": "[if(equals(basics('useExtendedZone'), 'Yes'), coalesce(steps('autoprovision').extendedZoneVmSize, ''), coalesce(steps('autoprovision').R8110vmSizeUiBYOL, steps('autoprovision').R8110vmSizeUiNGTP, steps('autoprovision').R8110vmSizeUiNGTX , steps('autoprovision').R8120vmSizeUiBYOL, steps('autoprovision').R8120vmSizeUiNGTP, steps('autoprovision').R8120vmSizeUiNGTX, steps('autoprovision').R82vmSizeUiBYOL, steps('autoprovision').R82vmSizeUiNGTP, steps('autoprovision').R82vmSizeUiNGTX, steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX))]",
       "sicKey": "[steps('autoprovision').sicKeyUi]",
       "bootstrapScript": "[steps('chkp-advanced').bootstrapScript]",
       "allowDownloadFromUploadToCheckPoint": "[coalesce(steps('chkp-advanced').allowUploadDownload, 'true')]",
@@ -2680,20 +3264,20 @@
       "diskType": "[if(contains('R81.10' , steps('autoprovision').cloudGuardVersion) , steps('chkp-advanced').VMDiskTypeOldVersions , steps('chkp-advanced').VMDiskType)]",
       "sourceImageVhdUri": "[coalesce(steps('chkp-advanced').sourceImageVhdUri, 'noCustomUri')]",
       "hyperVGeneration": "[if(or(contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v6'), contains(coalesce(steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX, ''), '_v7')), coalesce(steps('autoprovision').hyperVGenerationV2Only, 'V2'), if(not(or(equals(steps('autoprovision').cloudGuardVersion, 'R81.10'), equals(steps('autoprovision').cloudGuardVersion, 'R81.20'), equals(steps('autoprovision').cloudGuardVersion, 'R82'))), coalesce(steps('autoprovision').hyperVGeneration, 'V1'), coalesce(steps('autoprovision').hyperVGenerationLocked, 'V1')))]",
-      "virtualNetworkName": "[steps('network').virtualNetwork.name]",
-      "virtualNetworkAddressPrefixes": "[steps('network').virtualNetwork.addressPrefixes]",
-      "vnetNewOrExisting": "[steps('network').virtualNetwork.newOrExisting]",
-      "virtualNetworkExistingRGName": "[steps('network').virtualNetwork.resourceGroup]",
-      "subnet1Name": "[steps('network').virtualNetwork.subnets.subnet1.name]",
-      "subnet1Prefix": "[steps('network').virtualNetwork.subnets.subnet1.addressPrefix]",
-      "subnet2Name": "[steps('network').virtualNetwork.subnets.subnet2.name]",
-      "subnet2Prefix": "[steps('network').virtualNetwork.subnets.subnet2.addressPrefix]",
-      "subnet2StartAddress": "[steps('network').virtualNetwork.subnets.subnet2.startAddress]",
-      "enableIpv6": "[steps('network').enableIpv6]",
-      "virtualNetworkAddressPrefixV6": "[if(and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.virtualNetworkIpv6AddressPrefix, '')]",
-      "subnet1PrefixV6": "[if(and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.subnet1Ipv6Prefix, '')]",
-      "subnet2PrefixV6": "[if(and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.subnet2Ipv6Prefix, '')]",
-      "ilbFrontendIPv6Address": "[if(and(steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'existing')), steps('network').ipv6Section.subnet2Ipv6StartAddress, '')]",
+      "virtualNetworkName": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), steps('network').extendedZoneNewVnetName, coalesce(steps('network').extendedZoneVnetApi, parse('{}')).name), steps('network').virtualNetwork.name)]",
+      "virtualNetworkAddressPrefixes": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), parse(concat('[\"', steps('network').extendedZoneNewVnetPrefix, '\"]')), coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).addressSpace, parse('{}')).addressPrefixes), steps('network').virtualNetwork.addressPrefixes)]",
+      "vnetNewOrExisting": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), 'new', 'existing'), steps('network').virtualNetwork.newOrExisting)]",
+      "virtualNetworkExistingRGName": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), resourceGroup().name, first(skip(split(coalesce(steps('network').extendedZoneVirtualNetwork, ''), '/'), 4))), steps('network').virtualNetwork.resourceGroup)]",
+      "subnet1Name": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), steps('network').extendedZoneNewFrontendName, steps('network').extendedZoneFrontendSubnet), steps('network').virtualNetwork.subnets.subnet1.name)]",
+      "subnet1Prefix": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), steps('network').extendedZoneNewFrontendPrefix, coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), parse('{}')).properties, parse('{}')).addressPrefix, first(coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneFrontendSubnet))), parse('{}')).properties, parse('{}')).addressPrefixes, parse('[]'))), '')), steps('network').virtualNetwork.subnets.subnet1.addressPrefix)]",
+      "subnet2Name": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), steps('network').extendedZoneNewBackendName, steps('network').extendedZoneBackendSubnet), steps('network').virtualNetwork.subnets.subnet2.name)]",
+      "subnet2Prefix": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), steps('network').extendedZoneNewBackendPrefix, coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))), parse('{}')).properties, parse('{}')).addressPrefix, first(coalesce(coalesce(coalesce(first(filter(coalesce(coalesce(coalesce(steps('network').extendedZoneVnetApi, parse('{}')).properties, parse('{}')).subnets, parse('[]')), (subnet) => equals(subnet.name, steps('network').extendedZoneBackendSubnet))), parse('{}')).properties, parse('{}')).addressPrefixes, parse('[]'))), '')), steps('network').virtualNetwork.subnets.subnet2.addressPrefix)]",
+      "subnet2StartAddress": "[if(equals(basics('useExtendedZone'), 'Yes'), if(equals(coalesce(steps('network').extendedZoneVirtualNetwork, 'new'), 'new'), concat(first(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.')), '.', first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 1)), '.', first(skip(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.'), 2)), '.', string(add(int(if(and(not(empty(coalesce(last(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.')), ''))), lessOrEquals(length(coalesce(last(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.')), '')), 3), empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(coalesce(last(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.')), ''), '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), '5', ''), '6', ''), '7', ''), '8', ''), '9', ''))), coalesce(last(split(first(split(if(empty(steps('network').extendedZoneNewBackendPrefix), '0.0.0.0/32', steps('network').extendedZoneNewBackendPrefix), '/')), '.')), ''), '0')), 4))), if(and(not(equals(coalesce(steps('chkp-advanced').upgrading, 'no'), 'yes')), or(equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'Standard'), equals(coalesce(steps('chkp-advanced').deploymentMode, 'Standard'), 'ILBOnly'))), first(coalesce(coalesce(steps('network').extendedZoneAvailableIps, parse('{}')).availableIPAddresses, parse('[]'))), '')), steps('network').virtualNetwork.subnets.subnet2.startAddress)]",
+      "enableIpv6": "[if(equals(basics('useExtendedZone'), 'Yes'), false, steps('network').enableIpv6)]",
+      "virtualNetworkAddressPrefixV6": "[if(and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.virtualNetworkIpv6AddressPrefix, '')]",
+      "subnet1PrefixV6": "[if(and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.subnet1Ipv6Prefix, '')]",
+      "subnet2PrefixV6": "[if(and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'new')), steps('network').ipv6Section.subnet2Ipv6Prefix, '')]",
+      "ilbFrontendIPv6Address": "[if(and(not(equals(basics('useExtendedZone'), 'Yes')), steps('network').enableIpv6, equals(steps('network').virtualNetwork.newOrExisting, 'existing')), steps('network').ipv6Section.subnet2Ipv6StartAddress, '')]",
       "floatingIP": "[steps('chkp-advanced').floatingIP]",
       "IPv4Length": "[steps('chkp-advanced').IPv4Length]",
       "publicIPPrefix": "[steps('chkp-advanced').publicIPPrefix]",
@@ -2704,13 +3288,13 @@
       "deployNewNSG": "[steps('network').NSG]",
       "ExistingNSG": "[steps('network').nsgSelector]",
       "NewNsgName": "[steps('network').NSGName]",
-      "storageAccountDeployMode": "[steps('network').storageAccountDeployMode]",
-      "addStorageAccountIpRules":"[steps('network').addStorageAccountIpRules]",
+      "storageAccountDeployMode": "[if(equals(basics('useExtendedZone'), 'Yes'), 'None', steps('network').storageAccountDeployMode)]",
+      "addStorageAccountIpRules": "[steps('network').addStorageAccountIpRules]",
       "existingStorageAccountId": "[steps('network').existingStorageAccount]",
       "SerialConsolePasswordHash": "[steps('chkp-advanced').AdditionalPassword]",
       "MaintenanceModePasswordHash": "[steps('chkp-advanced').MaintenanceModePassword]",
-      "availabilityZones": "[if(equals(basics('availabilityZonesChoice'), 'Yes'), if(greater(length(coalesce(basics('zonesDropdown'), parse('[]'))), 0), basics('zonesDropdown'), parse('[\"1\", \"2\", \"3\"]')), parse('[]'))]",
-      "availabilityZonesChoice": "[basics('availabilityZonesChoice')]",
+      "availabilityZones": "[if(equals(basics('useExtendedZone'), 'Yes'), parse('[]'), if(equals(basics('availabilityZonesChoice'), 'Yes'), if(greater(length(coalesce(basics('zonesDropdown'), parse('[]'))), 0), basics('zonesDropdown'), parse('[\"1\", \"2\", \"3\"]')), parse('[]')))]",
+      "availabilityZonesChoice": "[if(equals(basics('useExtendedZone'), 'Yes'), 'No', basics('availabilityZonesChoice'))]",
       "orchestrationMode": "[steps('chkp-advanced').orchestrationMode]",
       "platformFaultDomainCount": "[int(coalesce(steps('chkp-advanced').platformFaultDomainCount, '1'))]"
     }
