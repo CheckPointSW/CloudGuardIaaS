@@ -2,6 +2,13 @@
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
+    "extendedLocation": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Extended location for Edge Zone deployment"
+      }
+    },
     "deploymentMode": {
       "type": "string"
     },
@@ -88,6 +95,7 @@
       "condition": "[and(variables('deployELB'), not(parameters('upgrading')))]",
       "apiVersion": "2020-06-01",
       "location": "[parameters('location')]",
+      "extendedLocation": "[if(empty(parameters('extendedLocation')), null(), parameters('extendedLocation'))]",
       "name": "[variables('appAddressName')]",
       "sku": {
         "name": "Standard"
@@ -106,6 +114,7 @@
       "apiVersion": "2020-06-01",
       "name": "[variables('elbName')]",
       "location": "[parameters('location')]",
+      "extendedLocation": "[if(empty(parameters('extendedLocation')), null(), parameters('extendedLocation'))]",
       "sku": {
         "name": "Standard"
       },
@@ -169,6 +178,7 @@
       "apiVersion": "2020-06-01",
       "name": "[variables('ilbName')]",
       "location": "[parameters('location')]",
+      "extendedLocation": "[if(empty(parameters('extendedLocation')), null(), parameters('extendedLocation'))]",
       "sku": {
         "name": "Standard"
       },

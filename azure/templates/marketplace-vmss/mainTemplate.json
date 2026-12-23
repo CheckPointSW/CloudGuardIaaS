@@ -16,6 +16,14 @@
       },
       "defaultValue": "[resourceGroup().location]"
     },
+    "extendedZone": {
+      "type": "string",
+      "defaultValue": "None",
+      "minLength": 1,
+      "metadata": {
+        "description": "Azure Extended Zone name, or None for a standard regional deployment. Keep location set to the parent region. Azure validates the selected zone and resource availability."
+      }
+    },
     "cloudGuardVersion": {
       "type": "string",
       "allowedValues": [
@@ -612,6 +620,7 @@
     "templateName": "[concat('vmss-v2', if(parameters('enableIpv6'), '_dual_stack', ''), if(equals(parameters('orchestrationMode'), 'Flexible'), '_flex', ''))]",
     "templateVersion": "20240904",
     "location": "[parameters('location')]",
+    "extendedLocation": "[if(equals(parameters('extendedZone'), 'None'), createObject(), createObject('name', parameters('extendedZone'), 'type', 'EdgeZone'))]",
     "offers": {
       "R81.10 - Bring Your Own License": "BYOL",
       "R81.10 - Pay As You Go (NGTP)": "NGTP",
@@ -1644,7 +1653,10 @@
           "domainNameLabel": "[toLower(concat(parameters('vmName'), '-v6-', uniquestring(resourceGroup().id, deployment().name)))]"
         }
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "type": "Microsoft.Network/networkSecurityGroups",
@@ -1670,7 +1682,10 @@
           }
         ]
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/networkSecurityGroups'), parameters('tagsByResource')['Microsoft.Network/networkSecurityGroups'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/networkSecurityGroups'), parameters('tagsByResource')['Microsoft.Network/networkSecurityGroups'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     
     {
@@ -1681,6 +1696,7 @@
       "location": "[variables('location')]",
       "sku": { "name": "Standard" },
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('appAddressIdV6')]",
         "[variables('appAddressIdV4')]"
       ],
@@ -1753,7 +1769,10 @@
         "publicIPAddressVersion": "IPv4",
         "dnsSettings": { "domainNameLabel": "[concat(toLower(parameters('vmName')), '-', uniquestring(resourceGroup().id, deployment().name))]" }
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "type": "Microsoft.Network/loadBalancers",
@@ -1763,6 +1782,7 @@
       "location": "[variables('location')]",
       "sku": { "name": "Standard" },
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('vnetID')]"
       ],
       "properties": {
@@ -1835,6 +1855,7 @@
         "name": "Standard"
       },
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('appAddressIdV6')]"
       ],
       "properties": {
@@ -1916,6 +1937,7 @@
         "name": "Standard"
       },
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('vnetID')]",
         "[variables('ilbV6SubnetDependency')]",
         "[variables('ilbV6LbOrVnetDependency')]"
@@ -1977,10 +1999,11 @@
     },
     {
       "condition": "[and(equals(parameters('createNewIPPrefix'), 'yes'), equals(parameters('publicIPPrefix'), 'yes'))]",
-      "apiVersion": "2020-06-01",
+      "apiVersion": "2020-07-01",
       "type": "Microsoft.Network/publicipprefixes",
       "name": "[variables('ipPrefixNewName')]",
       "location": "[variables('location')]",
+      "extendedLocation": "[if(empty(variables('extendedLocation')), null(), variables('extendedLocation'))]",
       "properties": {
         "prefixLength": "[variables('publicIPPrefixLength')]",
         "publicIPAddressVersion": "IPv4"
@@ -1989,7 +2012,10 @@
         "name": "Standard",
         "tier": "Regional"
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicipprefixes'), parameters('tagsByResource')['Microsoft.Network/publicipprefixes'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicipprefixes'), parameters('tagsByResource')['Microsoft.Network/publicipprefixes'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "apiVersion": "2020-06-01",
@@ -2002,7 +2028,10 @@
           "contentVersion": "1.0.0.0",
           "resources": []
         }
-      }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "condition": "[equals(variables('customMetrics'), 'yes')]",
@@ -2032,6 +2061,9 @@
           "contentVersion": "1.0.0.0"
         },
         "parameters": {
+          "extendedLocation": {
+            "value": "[variables('extendedLocation')]"
+          },
           "location": {
             "value": "[variables('location')]"
           },
@@ -2066,7 +2098,10 @@
             "value": "[parameters('tagsByResource')]"
           }
         }
-      }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "condition": "[and(equals(parameters('vnetNewOrExisting'), 'new'), parameters('enableIpv6'))]",
@@ -2131,7 +2166,10 @@
             "value": "vmss"
           }
         }
-      }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "condition": "[equals(parameters('vnetNewOrExisting'), 'existing')]",
@@ -2168,7 +2206,10 @@
             "value": "[parameters('tagsByResource')]"
           }
         }
-      }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "condition": "[not(variables('dualstackNewVnet'))]",
@@ -2177,6 +2218,7 @@
       "resourceGroup": "[variables('lbRGName')]",
       "apiVersion": "2020-06-01",
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('vnetID')]"
       ],
       "properties": {
@@ -2186,6 +2228,9 @@
           "contentVersion": "1.0.0.0"
         },
         "parameters": {
+          "extendedLocation": {
+            "value": "[variables('extendedLocation')]"
+          },
           "deploymentMode": {
             "value": "[parameters('deploymentMode')]"
           },
@@ -2232,7 +2277,7 @@
       }
     },
     {
-      "condition": "[equals(parameters('storageAccountDeployMode'), 'New')]",
+      "condition": "[and(equals(parameters('storageAccountDeployMode'), 'New'), equals(parameters('extendedZone'), 'None'))]",
       "type": "Microsoft.Storage/storageAccounts",
       "name": "[variables('storageAccountName')]",
       "apiVersion": "2021-04-01",
@@ -2251,7 +2296,10 @@
         "name": "[variables('storageAccountType')]"
       },
       "kind": "StorageV2",
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Storage/storageAccounts'), parameters('tagsByResource')['Microsoft.Storage/storageAccounts'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Storage/storageAccounts'), parameters('tagsByResource')['Microsoft.Storage/storageAccounts'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "condition": "[not(equals(parameters('sourceImageVhdUri'), 'noCustomUri'))]",
@@ -2270,17 +2318,22 @@
         },
         "hyperVGeneration": "[if(equals(variables('gen2Suffix'), '-gen2'), 'V2', 'V1')]"
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Compute/images'), parameters('tagsByResource')['Microsoft.Compute/images'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Compute/images'), parameters('tagsByResource')['Microsoft.Compute/images'], json('{}')) ]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]"
+      ]
     },
     {
       "type": "Microsoft.Compute/virtualMachineScaleSets",
       "apiVersion": "2021-07-01",
       "name": "[parameters('vmName')]",
       "location": "[variables('location')]",
+      "extendedLocation": "[if(empty(variables('extendedLocation')), null(), variables('extendedLocation'))]",
       "identity": "[if(equals(variables('customMetrics'), 'yes'), variables('identity'), json('null'))]",
       "zones": "[if(equals(parameters('availabilityZonesChoice'), 'Yes'), if(greater(length(parameters('availabilityZones')), 0), parameters('availabilityZones'), createArray('1', '2', '3')), json('null'))]",
       "tags": "[union(variables('vmssTags'),if(contains(parameters('tagsByResource'), 'Microsoft.Compute/virtualMachineScaleSets'), parameters('tagsByResource')['Microsoft.Compute/virtualMachineScaleSets'], json('{}')),json('{\"LegacyVMNVA\": \"\"}'))]",
       "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
         "[variables('vnetID')]",
         "[variables('storageAccountId')]",
         "[variables('customImageId')]",
@@ -2322,7 +2375,7 @@
           },
           "networkProfile": "[union(if(variables('isFlexible'), createObject('networkApiVersion', '2020-11-01'), createObject()), createObject('networkInterfaceConfigurations', createArray(createObject('name', 'eth0', 'properties', createObject('primary', true(), 'enableIPForwarding', true(), 'enableAcceleratedNetworking', true(), 'networkSecurityGroup', if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG')), 'ipConfigurations', take(createArray(createObject('name', 'ipconfig1', 'properties', createObject('privateIPAddressVersion', json('null'), 'publicIpAddressConfiguration', if(equals(parameters('instanceLevelPublicIPv4'), 'yes'), variables('useIpPrefix'), json('null')), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))), 'loadBalancerBackendAddressPools', if(variables('dualstackNewVnet'), createArray(createObject('id', resourceId('Microsoft.Network/loadBalancers/backendAddressPools', variables('elbNameV4'), variables('elbBEAddressPoolNameV4')))), if(empty(reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.elbId.value), json('null'), reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.elbBEAddressPoolProperties.value)))), createObject('name', 'ipconfig1-v6', 'properties', createObject('privateIPAddressVersion', 'IPv6', 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))), 'loadBalancerBackendAddressPools', variables('elbBEAddressPoolPropertiesV6')))), if(variables('enableIpv6'), 2, 1)))), createObject('name', 'eth1', 'properties', createObject('primary', false(), 'enableIPForwarding', true(), 'enableAcceleratedNetworking', true(), 'networkSecurityGroup', if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG')), 'ipConfigurations', take(createArray(createObject('name', 'ipconfig2', 'properties', createObject('privateIPAddressVersion', json('null'), 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet2Name'))), 'loadBalancerBackendAddressPools', if(variables('dualstackNewVnet'), createArray(createObject('id', resourceId('Microsoft.Network/loadBalancers/backendAddressPools', variables('ilbNameV4'), variables('ilbBEAddressPoolNameV4')))), if(empty(reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.ilbId.value), json('null'), reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.ilbBEAddressPoolProperties.value)))), createObject('name', 'ipconfig2-v6', 'properties', createObject('privateIPAddressVersion', 'IPv6', 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet2Name'))), 'loadBalancerBackendAddressPools', variables('ilbBEAddressPoolPropertiesV6')))), if(variables('enableIpv6'), 2, 1)))))))]",
           "diagnosticsProfile": {
-            "bootDiagnostics": "[if(equals(parameters('storageAccountDeployMode'), 'None'), createObject('enabled', false()), if(equals(parameters('storageAccountDeployMode'), 'Managed'), createObject('enabled', true()), createObject('enabled', true(), 'storageUri', if(equals(parameters('storageAccountDeployMode'), 'New'), reference(variables('storageAccountId'), '2023-01-01').primaryEndpoints.blob, reference(parameters('existingStorageAccountId'), '2023-05-01').primaryEndpoints.blob))))]"
+            "bootDiagnostics": "[if(equals(parameters('extendedZone'), 'None'), if(equals(parameters('storageAccountDeployMode'), 'None'), createObject('enabled', false()), if(equals(parameters('storageAccountDeployMode'), 'Managed'), createObject('enabled', true()), createObject('enabled', true(), 'storageUri', if(equals(parameters('storageAccountDeployMode'), 'New'), reference(variables('storageAccountId'), '2023-01-01').primaryEndpoints.blob, reference(parameters('existingStorageAccountId'), '2023-05-01').primaryEndpoints.blob)))), createObject('enabled', false()))]"
           }
         },
         "overprovision": "[if(variables('isFlexible'), json('null'), false())]"
@@ -2400,6 +2453,105 @@
         ]
       },
       "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Insights/autoscaleSettings'), parameters('tagsByResource')['Microsoft.Insights/autoscaleSettings'], json('{}')) ]"
+    },
+    {
+      "condition": "[not(equals(parameters('extendedZone'), 'None'))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2020-06-01",
+      "name": "validateExtendedZoneParameters",
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "extendedZoneRequiresIpv4": {
+            "value": "[not(parameters('enableIpv6'))]"
+          },
+          "extendedZoneRequiresSupportedVersion": {
+            "value": "[not(contains(parameters('cloudGuardVersion'), 'R81.10'))]"
+          },
+          "extendedZoneRequiresSsd": {
+            "value": "[or(equals(parameters('diskType'), 'Premium_LRS'), equals(parameters('diskType'), 'StandardSSD_LRS'))]"
+          },
+          "extendedZoneRequiresNoAvailabilityZones": {
+            "value": "[and(equals(parameters('availabilityZonesChoice'), 'No'), empty(parameters('availabilityZones')))]"
+          },
+          "extendedZoneRequiresMatchingRegion": {
+            "value": "[if(equals(parameters('extendedZone'), 'None'), true(), equals(toLower(reference(subscriptionResourceId('Microsoft.EdgeZones/extendedZones', parameters('extendedZone')), '2026-10-01', 'Full').properties.homeLocation), toLower(replace(parameters('location'), ' ', ''))))]"
+          },
+          "extendedZoneRequiresRegistration": {
+            "value": "[if(equals(parameters('extendedZone'), 'None'), true(), equals(reference(subscriptionResourceId('Microsoft.EdgeZones/extendedZones', parameters('extendedZone')), '2026-10-01', 'Full').properties.registrationState, 'Registered'))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "extendedZoneRequiresIpv4": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone cannot be used with IPv6."
+              }
+            },
+            "extendedZoneRequiresSupportedVersion": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone requires version R81.20 or above."
+              }
+            },
+            "extendedZoneRequiresSsd": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone requires Premium SSD or Standard SSD."
+              }
+            },
+            "extendedZoneRequiresNoAvailabilityZones": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone cannot be used with Availability Zones."
+              }
+            },
+            "extendedZoneRequiresMatchingRegion": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone must belong to the selected location."
+              }
+            },
+            "extendedZoneRequiresRegistration": {
+              "type": "bool",
+              "allowedValues": [
+                true
+              ],
+              "metadata": {
+                "description": "Extended Zone must be registered in this subscription."
+              }
+            }
+          },
+          "resources": [],
+          "outputs": {
+            "validated": {
+              "type": "bool",
+              "value": "[and(parameters('extendedZoneRequiresIpv4'), parameters('extendedZoneRequiresSupportedVersion'), parameters('extendedZoneRequiresSsd'), parameters('extendedZoneRequiresNoAvailabilityZones'), parameters('extendedZoneRequiresMatchingRegion'), parameters('extendedZoneRequiresRegistration'))]"
+            }
+          }
+        }
+      }
     }
   ],
   "outputs": {
