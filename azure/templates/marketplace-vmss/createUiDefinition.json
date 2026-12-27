@@ -1856,6 +1856,25 @@
             "options": {
               "hideConfirmation": false
             }
+          },
+          {
+            "name": "storeSecretsInKeyVaultUi",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Secure the SIC key with Azure Key Vault",
+            "defaultValue": "No",
+            "toolTip": "Creates a Key Vault in the resource group holding the SIC key, so it is not part of the scale set user data. Each instance reads it at first boot with a user-assigned managed identity. Without instance level public IP the Key Vault gets a private endpoint.",
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "Yes",
+                  "value": true
+                },
+                {
+                  "label": "No",
+                  "value": false
+                }
+              ]
+            }
           }
         ]
       },
@@ -3258,6 +3277,7 @@
       "cloudGuardVersion": "[concat(steps('autoprovision').cloudGuardVersion, ' - ', coalesce(steps('autoprovision').R80Offer, 'Bring Your Own License'))]",
       "vmSize": "[if(equals(basics('useExtendedZone'), 'Yes'), coalesce(steps('autoprovision').extendedZoneVmSize, ''), coalesce(steps('autoprovision').R8110vmSizeUiBYOL, steps('autoprovision').R8110vmSizeUiNGTP, steps('autoprovision').R8110vmSizeUiNGTX , steps('autoprovision').R8120vmSizeUiBYOL, steps('autoprovision').R8120vmSizeUiNGTP, steps('autoprovision').R8120vmSizeUiNGTX, steps('autoprovision').R82vmSizeUiBYOL, steps('autoprovision').R82vmSizeUiNGTP, steps('autoprovision').R82vmSizeUiNGTX, steps('autoprovision').R8210vmSizeUiBYOL, steps('autoprovision').R8210vmSizeUiNGTP, steps('autoprovision').R8210vmSizeUiNGTX, steps('autoprovision').R8220vmSizeUiBYOL, steps('autoprovision').R8220vmSizeUiNGTP, steps('autoprovision').R8220vmSizeUiNGTX))]",
       "sicKey": "[steps('autoprovision').sicKeyUi]",
+      "storeSecretsInKeyVault": "[steps('autoprovision').storeSecretsInKeyVaultUi]",
       "bootstrapScript": "[steps('chkp-advanced').bootstrapScript]",
       "allowDownloadFromUploadToCheckPoint": "[coalesce(steps('chkp-advanced').allowUploadDownload, 'true')]",
       "diskSizeGB": "[int(steps('chkp-advanced').diskSizeGB)]",
