@@ -34,7 +34,7 @@
             "message": "Extended Zone selection is not compatible with the selected region. Los Angeles Extended Zone requires West US region, Perth Extended Zone requires Australia East region."
           },
           {
-            "isValid": "[or(equals(coalesce(basics('extendedZone'), 'None'), 'None'), not(equals(steps('chkp-advanced').publicIPPrefix, 'yes')))]",
+            "isValid": "[or(equals(coalesce(basics('extendedZone'), 'None'), 'None'), not(and(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), equals(steps('chkp-advanced').publicIPPrefix, 'yes'))))]",
             "message": "Extended Zone cannot be combined with Public IP Prefix."
           },
           {
@@ -1966,6 +1966,46 @@
             "visible": true
           },
           {
+            "name": "deployPublicIPs",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Deploy member public IP addresses",
+            "defaultValue": "Yes",
+            "toolTip": "Create a public IP address for each cluster member. When set to No, no floating VIPs are deployed.",
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "No",
+                  "value": "no"
+                },
+                {
+                  "label": "Yes",
+                  "value": "yes"
+                }
+              ]
+            },
+            "visible": true
+          },
+          {
+            "name": "deployExternalLoadBalancer",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Deploy external load balancer",
+            "defaultValue": "Yes",
+            "toolTip": "The external load balancer gets its own public frontend IP address.",
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "No",
+                  "value": "no"
+                },
+                {
+                  "label": "Yes",
+                  "value": "yes"
+                }
+              ]
+            },
+            "visible": true
+          },
+          {
             "name": "publicIPPrefix",
             "type": "Microsoft.Common.OptionsGroup",
             "label": "Use public IP prefix",
@@ -1983,7 +2023,7 @@
                 }
               ]
             },
-            "visible": "[equals(coalesce(basics('extendedZone'), 'None'), 'None')]"
+            "visible": "[and(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), equals(coalesce(basics('extendedZone'), 'None'), 'None'))]"
           },
           {
             "name": "createNewIPPrefix",
@@ -2003,7 +2043,7 @@
                 }
               ]
             },
-            "visible": "[and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes'))]"
+            "visible": "[and(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes')))]"
           },
           {
             "name": "ipPrefixExistingResourceId",
@@ -2016,7 +2056,7 @@
               "regex": "^[a-z0-9A-Z -.:/n]{1,}$",
               "validationMessage": "Only alphanumeric characters, hyphens, spaces, periods, and colons are allowed."
             },
-            "visible": "[and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), and(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no')))]"
+            "visible": "[and(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), and(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no'))))]"
           }
         ]
       },
@@ -2129,6 +2169,10 @@
             "constraints": {
               "allowedValues": [
                 {
+                  "label": "0",
+                  "value": "0"
+                },
+                {
                   "label": "1",
                   "value": "1"
                 },
@@ -2171,7 +2215,7 @@
               ],
               "required": true
             },
-            "visible": true
+            "visible": "[equals(steps('chkp-advanced').deployPublicIPs, 'yes')]"
           },
           {
             "name": "VIP_Names",
@@ -2314,7 +2358,7 @@
                 }
               }
             ],
-            "visible": "[greater(int(steps('network').Vips_Number), 1)]"
+            "visible": "[and(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), greater(int(steps('network').Vips_Number), 1))]"
           },
           {
             "name": "NSG",
@@ -2528,9 +2572,11 @@
       "availabilityZonesChoice": "[basics('availabilityZonesChoice')]",
       "customMetrics": "[steps('chkp-advanced').customMetrics]",
       "floatingIP": "[steps('chkp-advanced').floatingIP]",
-      "publicIPPrefix": "[if(equals(basics('availabilityZonesChoice'), 'Yes'), steps('chkp-advanced').publicIPPrefix, if(equals(coalesce(basics('extendedZone'), 'None'), 'None'), steps('chkp-advanced').publicIPPrefix, 'no'))]",
-      "createNewIPPrefix": "[if(equals(basics('availabilityZonesChoice'), 'Yes'), if(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), steps('chkp-advanced').createNewIPPrefix, 'no'), if(and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes')), steps('chkp-advanced').createNewIPPrefix, 'no'))]",
-      "ipPrefixExistingResourceId": "[if(equals(basics('availabilityZonesChoice'), 'Yes'), if(and(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no')), steps('chkp-advanced').ipPrefixExistingResourceId, ''), if(and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no')), steps('chkp-advanced').ipPrefixExistingResourceId, ''))]",
+      "deployPublicIPs": "[steps('chkp-advanced').deployPublicIPs]",
+      "deployExternalLoadBalancer": "[steps('chkp-advanced').deployExternalLoadBalancer]",
+      "publicIPPrefix": "[if(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), if(equals(basics('availabilityZonesChoice'), 'Yes'), steps('chkp-advanced').publicIPPrefix, if(equals(coalesce(basics('extendedZone'), 'None'), 'None'), steps('chkp-advanced').publicIPPrefix, 'no')), 'no')]",
+      "createNewIPPrefix": "[if(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), if(equals(basics('availabilityZonesChoice'), 'Yes'), if(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), steps('chkp-advanced').createNewIPPrefix, 'no'), if(and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes')), steps('chkp-advanced').createNewIPPrefix, 'no')), 'no')]",
+      "ipPrefixExistingResourceId": "[if(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), if(equals(basics('availabilityZonesChoice'), 'Yes'), if(and(equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no')), steps('chkp-advanced').ipPrefixExistingResourceId, ''), if(and(equals(coalesce(basics('extendedZone'), 'None'), 'None'), equals(steps('chkp-advanced').publicIPPrefix, 'yes'), equals(steps('chkp-advanced').createNewIPPrefix, 'no')), steps('chkp-advanced').ipPrefixExistingResourceId, '')), '')]",
       "adminShell": "[steps('chkp-advanced').adminShell]",
       "tagsByResource": "[steps('tags').tagsByResource]",
       "deployNewNSG": "[steps('network').NSG]",
@@ -2539,8 +2585,8 @@
       "storageAccountDeployMode": "[steps('network').storageAccountDeployMode]",
       "addStorageAccountIpRules":"[steps('network').addStorageAccountIpRules]",
       "existingStorageAccountId": "[steps('network').existingStorageAccount]",
-      "VipsNumber": "[int(steps('network').Vips_Number)]",
-      "VipNames": "[concat(steps('network').VIP_Names.VIP2_Name, ',', steps('network').VIP_Names.VIP3_Name, ',', steps('network').VIP_Names.VIP4_Name, ',', steps('network').VIP_Names.VIP5_Name, ',', steps('network').VIP_Names.VIP6_Name, ',', steps('network').VIP_Names.VIP7_Name, ',', steps('network').VIP_Names.VIP8_Name, ',', steps('network').VIP_Names.VIP9_Name, ',', steps('network').VIP_Names.VIP10_Name)]",
+      "VipsNumber": "[if(equals(steps('chkp-advanced').deployPublicIPs, 'yes'), int(steps('network').Vips_Number), 0)]",
+      "VipNames": "[if(equals(steps('chkp-advanced').deployPublicIPs, 'no'), '', concat(steps('network').VIP_Names.VIP2_Name, ',', steps('network').VIP_Names.VIP3_Name, ',', steps('network').VIP_Names.VIP4_Name, ',', steps('network').VIP_Names.VIP5_Name, ',', steps('network').VIP_Names.VIP6_Name, ',', steps('network').VIP_Names.VIP7_Name, ',', steps('network').VIP_Names.VIP8_Name, ',', steps('network').VIP_Names.VIP9_Name, ',', steps('network').VIP_Names.VIP10_Name))]",
       "SerialConsolePasswordHash": "[steps('chkp-advanced').AdditionalPassword]",
       "MaintenanceModePasswordHash": "[steps('chkp-advanced').MaintenanceModePassword]"
     }

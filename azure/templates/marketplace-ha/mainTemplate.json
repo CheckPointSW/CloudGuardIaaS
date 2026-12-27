@@ -95,6 +95,28 @@
         "description": "Deploy the Load Balancers with floating IP"
       }
     },
+    "deployPublicIPs": {
+      "type": "string",
+      "defaultValue": "yes",
+      "allowedValues": [
+        "yes",
+        "no"
+      ],
+      "metadata": {
+        "description": "Deploy public IP addresses for the cluster members. Required when VipsNumber is greater than 0."
+      }
+    },
+    "deployExternalLoadBalancer": {
+      "type": "string",
+      "defaultValue": "yes",
+      "allowedValues": [
+        "yes",
+        "no"
+      ],
+      "metadata": {
+        "description": "Deploy the external load balancer with its own public frontend IP address."
+      }
+    },
     "publicIPPrefix": {
       "type": "string",
       "allowedValues": [
@@ -395,12 +417,18 @@
     "VipsNumber": {
       "type": "int",
       "defaultValue": 1,
-      "minValue": 1,
-      "maxValue": 10
+      "minValue": 0,
+      "maxValue": 10,
+      "metadata": {
+        "description": "Number of eth0 floating VIPs. Zero disables floating VIPs on all interfaces. A positive count requires deployPublicIPs yes."
+      }
     },
     "VipNames": {
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "metadata": {
+        "description": "Comma-separated public IP names for the additional eth0 VIPs (VIP 2 and up)."
+      }
     },
     "storageAccountDeployMode": {
       "type": "string",
@@ -439,6 +467,8 @@
   },
   "variables": {
     "VIPs_Number": "[int(parameters('VipsNumber'))]",
+    "hasFloatingVips": "[if(or(equals(parameters('deployPublicIPs'), 'yes'), equals(variables('VIPs_Number'), 0)), greater(variables('VIPs_Number'), 0), parameters('VipsNumber requires deployPublicIPs yes'))]",
+    "hasEth2Vip": "[and(variables('hasFloatingVips'), not(empty(variables('additionalNics'))))]",
     "publicIpCount": "[add(add(variables('VIPs_Number'), 3), length(variables('additionalNics')))]",
     "Vip_Names": "[split(parameters('VipNames'), ',')]",
     "templateName": "ha",
@@ -1308,6 +1338,29 @@
     },
     "imageReference": "[if(equals(parameters('sourceImageVhdUri'),'noCustomUri'), variables('imageReferenceMarketplace'), variables('imageReferenceCustomUri'))]",
     "enableFloatingIP": "[equals(parameters('floatingIP'), 'yes')]",
+    "deploymentFeatures": {
+      "vnetNewOrExisting": "[parameters('vnetNewOrExisting')]",
+      "floatingIP": "[parameters('floatingIP')]",
+      "deployPublicIPs": "[parameters('deployPublicIPs')]",
+      "deployExternalLoadBalancer": "[parameters('deployExternalLoadBalancer')]",
+      "VipsNumber": "[string(variables('VIPs_Number'))]",
+      "publicIPPrefix": "[parameters('publicIPPrefix')]",
+      "createNewIPPrefix": "[if(equals(parameters('publicIPPrefix'), 'yes'), parameters('createNewIPPrefix'), 'no')]",
+      "deployAdditionalNic": "[parameters('deployAdditionalNic')]",
+      "deployNewNSG": "[if(parameters('deployNewNSG'), 'yes', 'no')]",
+      "availabilityZones": "[string(if(equals(parameters('availabilityZonesChoice'), 'Yes'), length(parameters('availabilityZones')), 0))]",
+      "storageAccountDeployMode": "[parameters('storageAccountDeployMode')]",
+      "addStorageAccountIpRules": "[if(parameters('addStorageAccountIpRules'), 'yes', 'no')]",
+      "customMetrics": "[parameters('customMetrics')]",
+      "authenticationType": "[parameters('authenticationType')]",
+      "extendedZone": "[if(equals(parameters('extendedZone'), 'None'), 'no', 'yes')]",
+      "vmSize": "[parameters('vmSize')]",
+      "diskType": "[parameters('diskType')]",
+      "diskSizeGB": "[string(parameters('diskSizeGB'))]",
+      "customImage": "[if(equals(parameters('sourceImageVhdUri'), 'noCustomUri'), 'no', 'yes')]",
+      "bootstrapScript": "[if(empty(parameters('bootstrapScript')), 'no', 'yes')]"
+    },
+    "deploymentFeaturesValue": "[join(map(items(variables('deploymentFeatures')), lambda('feature', format('{0}:{1}', lambdaVariables('feature').key, lambdaVariables('feature').value))), ',')]",
     "nic1Name": "eth0",
     "nic2Name": "eth1",
     "elbName": "frontend-lb",
@@ -1409,6 +1462,21 @@
     "additionalSubnetId": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('additionalSubnetName'))]",
     "additionalNicPublicIpName": "[concat(parameters('vmName'), '-eth2')]",
     "additionalNicPublicIpId": "[resourceId('Microsoft.Network/publicIPAddresses', variables('additionalNicPublicIpName'))]",
+    "externalBackendPools": "[if(equals(parameters('deployExternalLoadBalancer'), 'yes'), createArray(createObject('id', variables('elbBEAddressPoolID'))), json('null'))]",
+    "externalMember1IpConfig": {
+      "name": "member-ip",
+      "properties": {
+        "primary": true,
+        "privateIPAddress": "[variables('externalPrivateAddresses')[0]]",
+        "privateIPAllocationMethod": "Static",
+        "PublicIpAddress": "[if(equals(parameters('deployPublicIPs'), 'yes'), createObject('Id', variables('gwPublicIPIds')[0]), json('null'))]",
+        "subnet": {
+          "id": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]"
+        },
+        "loadBalancerBackendAddressPools": "[variables('externalBackendPools')]"
+      }
+    },
+    "eth2Vip": "[if(variables('hasEth2Vip'), createArray(createObject('name', 'cluster-vip-eth2', 'privateIPAddress', variables('additionalSubnetPrivateAddresses')[2], 'publicIPAddress', variables('additionalNicPublicIpName'))), createArray())]",
     "eth2VipIpConfig": {
       "name": "cluster-vip-eth2",
       "properties": {
@@ -1423,55 +1491,12 @@
         }
       }
     },
-    "eth2VipIpConfigArray": "[createArray(variables('eth2VipIpConfig'))]",
-    "additionalClusterVipsInformation": {
-      "eth2": [
-        {
-          "name": "cluster-vip-eth2",
-          "privateIPAddress": "[variables('additionalSubnetPrivateAddresses')[2]]",
-          "publicIPAddress": "[variables('additionalNicPublicIpName')]"
-        }
-      ]
-    },
     "additionalVmNics": "[createArray(variables('additionalNicsMember1'), variables('additionalNicsMember2'))]",
     "NewNsgReference": {
       "id": "[resourceId('Microsoft.Network/networkSecurityGroups', parameters('NewNsgName'))]"
     },
-    "DefaultIpAddresses": [
-      {
-        "name": "member-ip",
-        "properties": {
-          "primary": true,
-          "privateIPAddress": "[variables('externalPrivateAddresses')[0]]",
-          "privateIPAllocationMethod": "Static",
-          "PublicIpAddress": {
-            "Id": "[variables('gwPublicIPIds')[0]]"
-          },
-          "subnet": {
-            "id": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]"
-          },
-          "loadBalancerBackendAddressPools": [
-            {
-              "id": "[variables('elbBEAddressPoolID')]"
-            }
-          ]
-        }
-      },
-      {
-        "name": "cluster-vip",
-        "properties": {
-          "primary": false,
-          "privateIPAddress": "[variables('externalPrivateAddresses')[2]]",
-          "privateIPAllocationMethod": "Static",
-          "PublicIpAddress": {
-            "Id": "[variables('haPublicIPId')]"
-          },
-          "subnet": {
-            "id": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]"
-          }
-        }
-      }
-    ],
+    "eth2VipIpConfigs": "[if(variables('hasEth2Vip'), createArray(variables('eth2VipIpConfig')), createArray())]",
+    "vipBootstrap": "[if(variables('hasFloatingVips'), concat('Vips=\"', string(variables('eth0Vips')), '\"\n', 'externalPrivateAddresses=\"', variables('eth0Vips')[0].privateIPAddress, '\"\n', if(variables('hasEth2Vip'), concat('additionalClusterVips=\"', string(createObject('eth2', variables('eth2Vip'))), '\"\n'), '')), 'Vips=\"[]\"\n')]",
     "copy": [
       {
         "name": "externalPrivateAddresses",
@@ -1479,30 +1504,30 @@
         "input": "[concat(split(parameters('subnet1StartAddress'), '.')[0],'.', split(parameters('subnet1StartAddress'), '.')[1],'.', split(parameters('subnet1StartAddress'), '.')[2],'.', string(add(int(split(parameters('subnet1StartAddress'), '.')[3]),copyIndex('externalPrivateAddresses'))))]"
       },
       {
-        "name": "Vips",
-        "count": "[sub(variables('VIPs_Number'), 1)]",
+        "name": "eth0Vips",
+        "count": "[variables('VIPs_Number')]",
         "input": {
-          "name": "[concat('cluster-vip-', copyIndex('Vips', 1))]",
+          "name": "[if(equals(copyIndex('eth0Vips'), 0), 'cluster-vip', concat('cluster-vip-', copyIndex('eth0Vips')))]",
+          "privateIPAddress": "[variables('externalPrivateAddresses')[copyIndex('eth0Vips', 2)]]",
+          "publicIPAddress": "[if(equals(copyIndex('eth0Vips'), 0), variables('haPublicIPName'), variables('Vip_Names')[sub(copyIndex('eth0Vips'), 1)])]"
+        }
+      },
+      {
+        "name": "eth0VipIpConfigs",
+        "count": "[variables('VIPs_Number')]",
+        "input": {
+          "name": "[variables('eth0Vips')[copyIndex('eth0VipIpConfigs')].name]",
           "properties": {
             "primary": false,
-            "privateIPAddress": "[variables('externalPrivateAddresses')[add(copyIndex('Vips'), 3)]]",
+            "privateIPAddress": "[variables('eth0Vips')[copyIndex('eth0VipIpConfigs')].privateIPAddress]",
             "privateIPAllocationMethod": "Static",
             "PublicIpAddress": {
-              "Id": "[resourceId('Microsoft.Network/publicIPAddresses', variables('Vip_Names')[copyIndex('Vips')])]"
+              "Id": "[resourceId('Microsoft.Network/publicIPAddresses', variables('eth0Vips')[copyIndex('eth0VipIpConfigs')].publicIPAddress)]"
             },
             "subnet": {
               "id": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]"
             }
           }
-        }
-      },
-      {
-        "name": "VipsInformation",
-        "count": "[sub(variables('VIPs_Number'), 1)]",
-        "input": {
-          "name": "[concat('cluster-vip-', copyIndex('VipsInformation', 1))]",
-          "privateIPAddress": "[variables('externalPrivateAddresses')[add(copyIndex('VipsInformation'), 3)]]",
-          "publicIPAddress": "[variables('Vip_Names')[copyIndex('VipsInformation')]]"
         }
       },
       {
@@ -1533,21 +1558,13 @@
       {
         "name": "customData",
         "count": "[variables('count')]",
-        "input": "[concat('#!/usr/bin/python3 /etc/cloud_config.py\n', '\n', 'installationType=\"', variables('installationType'), '\"', '\n', 'allowUploadDownload=\"', variables('allowUploadDownload'), '\"', '\n', 'osVersion=\"', variables('osVersion'), '\"', '\n', 'templateName=\"', variables('templateName'), '\"', '\n', 'isBlink=\"', variables('isBlink'), '\"', '\n', 'templateVersion=\"', variables('templateVersion'), '\"', '\n', 'bootstrapScript64=\"', variables('bootstrapScript64'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'sicKey=\"', variables('sicKey'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'tenantId=\"', subscription().tenantId, '\"', '\n', 'virtualNetwork=\"', parameters('virtualNetworkName'), '\"', '\n', 'clusterName=\"', parameters('vmName'), '\"', '\n', 'customMetrics=\"', variables('customMetrics'), '\"', '\n', 'adminShell=\"', parameters('adminShell'), '\"', '\n', 'Vips=\"', string(variables('VipsInformationForCloudConfig')), '\"', '\n','externalPrivateAddresses=\"', variables('externalPrivateAddresses')[2], '\"', '\n', 'MaintenanceModePassword=\"', parameters('MaintenanceModePasswordHash'), '\"', '\n', 'passwordHash=\"', parameters('SerialConsolePasswordHash'), '\"', '\n', if(greater(length(variables('additionalNics')), 0), concat('additionalClusterVips=\"', string(variables('additionalClusterVipsInformation')), '\"', '\n'), ''))]"
+        "input": "[concat('#!/usr/bin/python3 /etc/cloud_config.py\n', '\n', 'installationType=\"', variables('installationType'), '\"', '\n', 'allowUploadDownload=\"', variables('allowUploadDownload'), '\"', '\n', 'osVersion=\"', variables('osVersion'), '\"', '\n', 'templateName=\"', variables('templateName'), '\"', '\n', 'isBlink=\"', variables('isBlink'), '\"', '\n', 'templateVersion=\"', variables('templateVersion'), '\"', '\n', 'bootstrapScript64=\"', variables('bootstrapScript64'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'sicKey=\"', variables('sicKey'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'tenantId=\"', subscription().tenantId, '\"', '\n', 'virtualNetwork=\"', parameters('virtualNetworkName'), '\"', '\n', 'clusterName=\"', parameters('vmName'), '\"', '\n', 'customMetrics=\"', variables('customMetrics'), '\"', '\n', 'adminShell=\"', parameters('adminShell'), '\"', '\n', variables('vipBootstrap'), 'MaintenanceModePassword=\"', parameters('MaintenanceModePasswordHash'), '\"', '\n', 'passwordHash=\"', parameters('SerialConsolePasswordHash'), '\"', '\n', 'deploymentFeatures=\"', variables('deploymentFeaturesValue'), '\"', '\n')]"
       }
-    ],
-    "DefaultVipInformation": [
-      {
-        "name": "cluster-vip",
-        "privateIPAddress": "[variables('externalPrivateAddresses')[2]]",
-        "publicIPAddress": "[parameters('vmName')]"
-      }
-    ],
-    "VipsInformationForCloudConfig": "[union(variables('DefaultVipInformation'), variables('VipsInformation'))]"
+    ]
   },
   "resources": [
     {
-      "condition": "[and(equals(parameters('createNewIPPrefix'), 'yes'), equals(parameters('publicIPPrefix'), 'yes'))]",
+      "condition": "[and(equals(parameters('createNewIPPrefix'), 'yes'), equals(parameters('publicIPPrefix'), 'yes'), or(equals(parameters('deployPublicIPs'), 'yes'), equals(parameters('deployExternalLoadBalancer'), 'yes')))]",
       "apiVersion": "2020-06-01",
       "type": "Microsoft.Network/publicIPPrefixes",
       "name": "[variables('ipPrefixNewName')]",
@@ -1727,7 +1744,8 @@
         },
         "publicIPPrefix": "[if(equals(parameters('publicIPPrefix'), 'yes'), variables('publicIPPrefixProperty'), json('null'))]"
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]",
+      "condition": "[equals(parameters('deployExternalLoadBalancer'), 'yes')]"
     },
     {
       "type": "Microsoft.Network/publicIPAddresses",
@@ -1753,7 +1771,8 @@
         },
         "publicIPPrefix": "[if(equals(parameters('publicIPPrefix'), 'yes'), variables('publicIPPrefixProperty'), json('null'))]"
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]",
+      "condition": "[equals(parameters('deployPublicIPs'), 'yes')]"
     },
     {
       "type": "Microsoft.Network/publicIPAddresses",
@@ -1775,7 +1794,8 @@
         },
         "publicIPPrefix": "[if(equals(parameters('publicIPPrefix'), 'yes'), variables('publicIPPrefixProperty'), json('null'))]"
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]",
+      "condition": "[variables('hasFloatingVips')]"
     },
     {
       "type": "Microsoft.Network/publicIPAddresses",
@@ -1791,7 +1811,7 @@
       },
       "copy": {
         "name": "publicVipCopy",
-        "count": "[sub(variables('VIPs_Number'), 1)]"
+        "count": "[max(0, sub(variables('VIPs_Number'), 1))]"
       },
       "properties": {
         "idleTimeoutInMinutes": 30,
@@ -1804,7 +1824,7 @@
       "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/publicIPAddresses'), parameters('tagsByResource')['Microsoft.Network/publicIPAddresses'], json('{}')) ]"
     },
     {
-      "condition": "[greater(length(variables('additionalNics')), 0)]",
+      "condition": "[variables('hasEth2Vip')]",
       "type": "Microsoft.Network/publicIPAddresses",
       "apiVersion": "2020-06-01",
       "dependsOn": [
@@ -1833,7 +1853,8 @@
         "[coalesce(resourceId('Microsoft.Resources/deployments', 'networkNewSetup'), resourceId('Microsoft.Resources/deployments', 'networkExistingSetup'))]",
         "[variables('elbId')]",
         "[variables('gwPublicIPIds')[0]]",
-        "[variables('haPublicIPId')]"
+        "[variables('haPublicIPId')]",
+        "publicVipCopy"
       ],
       "location": "[variables('location')]",
       "extendedLocation": "[if(empty(variables('extendedLocation')), null(), variables('extendedLocation'))]",
@@ -1843,7 +1864,7 @@
         "enableIPForwarding": true,
         "enableAcceleratedNetworking": true,
         "networkSecurityGroup": "[if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG'))]",
-        "ipConfigurations": "[union(variables('DefaultIpAddresses'),variables('Vips'))]"
+        "ipConfigurations": "[concat(createArray(variables('externalMember1IpConfig')), variables('eth0VipIpConfigs'))]"
       },
       "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/networkInterfaces'), parameters('tagsByResource')['Microsoft.Network/networkInterfaces'], json('{}')) ]"
     },
@@ -1870,17 +1891,11 @@
               "primary": true,
               "privateIPAddress": "[variables('externalPrivateAddresses')[1]]",
               "privateIPAllocationMethod": "Static",
-              "PublicIpAddress": {
-                "Id": "[variables('gwPublicIPIds')[1]]"
-              },
+              "PublicIpAddress": "[if(equals(parameters('deployPublicIPs'), 'yes'), createObject('Id', variables('gwPublicIPIds')[1]), json('null'))]",
               "subnet": {
                 "id": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]"
               },
-              "loadBalancerBackendAddressPools": [
-                {
-                  "id": "[variables('elbBEAddressPoolID')]"
-                }
-              ]
+              "loadBalancerBackendAddressPools": "[variables('externalBackendPools')]"
             }
           }
         ]
@@ -1946,7 +1961,7 @@
         "enableIPForwarding": true,
         "enableAcceleratedNetworking": true,
         "networkSecurityGroup": "[if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG'))]",        
-        "ipConfigurations": "[union(createArray(createObject('name', 'member-ip', 'properties', createObject('primary', true(), 'privateIPAddress', variables('additionalSubnetPrivateAddresses')[mod(copyIndex(), variables('count'))], 'privateIPAllocationMethod', 'Static', 'subnet', createObject('id', variables('additionalSubnetId'))))), if(equals(mod(copyIndex(), variables('count')), 0), variables('eth2VipIpConfigArray'), createArray()))]"
+        "ipConfigurations": "[union(createArray(createObject('name', 'member-ip', 'properties', createObject('primary', true(), 'privateIPAddress', variables('additionalSubnetPrivateAddresses')[mod(copyIndex(), variables('count'))], 'privateIPAllocationMethod', 'Static', 'subnet', createObject('id', variables('additionalSubnetId'))))), if(equals(mod(copyIndex(), variables('count')), 0), variables('eth2VipIpConfigs'), createArray()))]"
       },
       "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/networkInterfaces'), parameters('tagsByResource')['Microsoft.Network/networkInterfaces'], json('{}')) ]"
     },
@@ -2067,7 +2082,8 @@
           }
         ]
       },
-      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/loadBalancers'), parameters('tagsByResource')['Microsoft.Network/loadBalancers'], json('{}')) ]"
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/loadBalancers'), parameters('tagsByResource')['Microsoft.Network/loadBalancers'], json('{}')) ]",
+      "condition": "[equals(parameters('deployExternalLoadBalancer'), 'yes')]"
     },
     {
       "condition": "[equals(parameters('managedSystemAssigned'), 'yes')]",
@@ -2199,27 +2215,27 @@
   "outputs": {
     "HaIPAddr": {
       "type": "string",
-      "value": "[reference(variables('haPublicIPId')).IpAddress]"
+      "value": "[if(variables('hasFloatingVips'), reference(variables('haPublicIPId')).IpAddress, '')]"
     },
     "HaFQDN": {
       "type": "string",
-      "value": "[reference(variables('haPublicIPId')).dnsSettings.fqdn]"
+      "value": "[if(variables('hasFloatingVips'), reference(variables('haPublicIPId')).dnsSettings.fqdn, '')]"
     },
     "Member1IPAddr": {
       "type": "string",
-      "value": "[reference(variables('gwPublicIPIds')[0]).IpAddress]"
+      "value": "[if(equals(parameters('deployPublicIPs'), 'yes'), reference(variables('gwPublicIPIds')[0]).IpAddress, '')]"
     },
     "Member1FQDN": {
       "type": "string",
-      "value": "[reference(variables('gwPublicIPIds')[0]).dnsSettings.fqdn]"
+      "value": "[if(equals(parameters('deployPublicIPs'), 'yes'), reference(variables('gwPublicIPIds')[0]).dnsSettings.fqdn, '')]"
     },
     "Member2IPAddr": {
       "type": "string",
-      "value": "[reference(variables('gwPublicIPIds')[1]).IpAddress]"
+      "value": "[if(equals(parameters('deployPublicIPs'), 'yes'), reference(variables('gwPublicIPIds')[1]).IpAddress, '')]"
     },
     "Member2FQDN": {
       "type": "string",
-      "value": "[reference(variables('gwPublicIPIds')[1]).dnsSettings.fqdn]"
+      "value": "[if(equals(parameters('deployPublicIPs'), 'yes'), reference(variables('gwPublicIPIds')[1]).dnsSettings.fqdn, '')]"
     }
   }
 }
