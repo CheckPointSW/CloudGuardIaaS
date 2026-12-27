@@ -152,6 +152,13 @@
         "description": "One time key for Secure Internal Communication"
       }
     },
+    "storeSecretsInKeyVault": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Store the SIC key in a Key Vault created in the resource group and pass only its secret URI in the custom data. Each instance reads it at first boot with a user-assigned managed identity that is granted access before the scale set is created. Without instance level public IP the Key Vault gets a private endpoint. Requires an image that reads secrets from Key Vault at first boot"
+      }
+    },
     "virtualNetworkName": {
       "type": "string",
       "metadata": {
@@ -1436,7 +1443,41 @@
     "storageAccountType": "Standard_LRS",
     "diskSizeGB": "[if(contains('R8110 R8120', variables('osVersion')), 200, parameters('diskSizeGB'))]",
     "enableFloatingIP": "[equals(parameters('floatingIP'), 'yes')]",
-    "customData": "[concat('#!/usr/bin/python3 /etc/cloud_config.py\n', '\n', 'installationType=\"', variables('installationType'), '\"', '\n', 'allowUploadDownload=\"', variables('allowUploadDownload'), '\"', '\n', 'osVersion=\"', variables('osVersion'), '\"', '\n', 'templateName=\"', variables('templateName'), '\"', '\n', 'isBlink=\"', variables('isBlink'), '\"', '\n', 'templateVersion=\"', variables('templateVersion'), '\"', '\n', 'bootstrapScript64=\"', variables('bootstrapScript64'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'sicKey=\"', variables('sicKey'), '\"', '\n', 'customMetrics=\"', variables('customMetrics'), '\"', '\n', 'adminShell=\"', parameters('adminShell'), '\"', '\n', 'MaintenanceModePassword=\"', parameters('MaintenanceModePasswordHash'), '\"', '\n', 'passwordHash=\"', parameters('SerialConsolePasswordHash'), '\"', '\n')]",
+    "customData": "[concat('#!/usr/bin/python3 /etc/cloud_config.py\n', '\n', 'installationType=\"', variables('installationType'), '\"', '\n', 'allowUploadDownload=\"', variables('allowUploadDownload'), '\"', '\n', 'osVersion=\"', variables('osVersion'), '\"', '\n', 'templateName=\"', variables('templateName'), '\"', '\n', 'isBlink=\"', variables('isBlink'), '\"', '\n', 'templateVersion=\"', variables('templateVersion'), '\"', '\n', 'bootstrapScript64=\"', variables('bootstrapScript64'), '\"', '\n', 'location=\"', variables('location'), '\"', '\n', 'sicKey=\"', if(variables('storeSecretsInKeyVault'), '', variables('sicKey')), '\"', '\n', 'customMetrics=\"', variables('customMetrics'), '\"', '\n', 'adminShell=\"', parameters('adminShell'), '\"', '\n', 'MaintenanceModePassword=\"', parameters('MaintenanceModePasswordHash'), '\"', '\n', 'passwordHash=\"', parameters('SerialConsolePasswordHash'), '\"', '\n', 'deploymentFeatures=\"', variables('deploymentFeaturesValue'), '\"', '\n')]",
+    "deploymentFeatures": {
+      "orchestrationMode": "[parameters('orchestrationMode')]",
+      "vnetNewOrExisting": "[parameters('vnetNewOrExisting')]",
+      "ipStack": "[if(parameters('enableIpv6'), 'dualStack', 'ipv4Only')]",
+      "instanceLevelPublicIPv4": "[parameters('instanceLevelPublicIPv4')]",
+      "publicIPPrefix": "[if(and(equals(parameters('instanceLevelPublicIPv4'), 'yes'), equals(parameters('publicIPPrefix'), 'yes')), 'yes', 'no')]",
+      "createNewIPPrefix": "[if(and(and(equals(parameters('instanceLevelPublicIPv4'), 'yes'), equals(parameters('publicIPPrefix'), 'yes')), equals(parameters('createNewIPPrefix'), 'yes')), 'yes', 'no')]",
+      "IPv4Length": "[if(and(equals(parameters('instanceLevelPublicIPv4'), 'yes'), equals(parameters('publicIPPrefix'), 'yes')), first(split(parameters('IPv4Length'), ' ')), 'none')]",
+      "floatingIP": "[parameters('floatingIP')]",
+      "deploymentMode": "[parameters('deploymentMode')]",
+      "externalLb": "[if(empty(parameters('elbResourceId')), 'new', 'existing')]",
+      "internalLb": "[if(empty(parameters('ilbResourceId')), 'new', 'existing')]",
+      "appLoadDistribution": "[parameters('appLoadDistribution')]",
+      "ilbLoadDistribution": "[parameters('ilbLoadDistribution')]",
+      "deployNewNSG": "[if(parameters('deployNewNSG'), 'yes', 'no')]",
+      "storageAccountDeployMode": "[parameters('storageAccountDeployMode')]",
+      "addStorageAccountIpRules": "[if(parameters('addStorageAccountIpRules'), 'yes', 'no')]",
+      "customMetrics": "[if(variables('isFlexible'), 'no', parameters('customMetrics'))]",
+      "storeSecretsInKeyVault": "[if(variables('storeSecretsInKeyVault'), 'yes', 'no')]",
+      "availabilityZones": "[if(equals(parameters('availabilityZonesChoice'), 'Yes'), if(greater(length(parameters('availabilityZones')), 0), string(length(parameters('availabilityZones'))), '3'), '0')]",
+      "platformFaultDomainCount": "[string(parameters('platformFaultDomainCount'))]",
+      "authenticationType": "[parameters('authenticationType')]",
+      "mgmtInterface": "[variables('mgmtInterface')]",
+      "extendedZone": "[if(or(empty(parameters('extendedZone')), equals(parameters('extendedZone'), 'None')), 'no', 'yes')]",
+      "vmSize": "[parameters('vmSize')]",
+      "diskType": "[parameters('diskType')]",
+      "diskSizeGB": "[string(parameters('diskSizeGB'))]",
+      "customImage": "[if(equals(parameters('sourceImageVhdUri'), 'noCustomUri'), 'no', 'yes')]",
+      "bootstrapScript": "[if(empty(parameters('bootstrapScript')), 'no', 'yes')]",
+      "upgrading": "[parameters('upgrading')]",
+      "instanceCount": "[parameters('instanceCount')]",
+      "maxInstanceCount": "[parameters('maxInstanceCount')]"
+    },
+    "deploymentFeaturesValue": "[join(map(items(variables('deploymentFeatures')), lambda('feature', format('{0}:{1}', lambdaVariables('feature').key, lambdaVariables('feature').value))), ',')]",
     "imageOffer": "[concat('check-point-cg-', toLower(variables('osVersion')))]",
     "imagePublisher": "checkpoint",
     "imageReferenceBYOL": {
@@ -1523,6 +1564,13 @@
     "bootstrapScript64": "[base64(parameters('bootstrapScript'))]",
     "allowUploadDownload": "[parameters('allowDownloadFromUploadToCheckPoint')]",
     "sicKey": "[parameters('sicKey')]",
+    "storeSecretsInKeyVault": "[parameters('storeSecretsInKeyVault')]",
+    "keyVaultPrivate": "[and(variables('storeSecretsInKeyVault'), equals(parameters('instanceLevelPublicIPv4'), 'no'))]",
+    "keyVaultName": "[concat('cp-kv-', take(uniqueString(resourceGroup().id, parameters('vmName')), 13))]",
+    "keyVaultIdentityId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('keyVaultName'))]",
+    "vmssIdentity": "[if(variables('storeSecretsInKeyVault'), createObject('type', if(equals(variables('customMetrics'), 'yes'), 'SystemAssigned, UserAssigned', 'UserAssigned'), 'userAssignedIdentities', createObject(variables('keyVaultIdentityId'), createObject())), if(equals(variables('customMetrics'), 'yes'), variables('identity'), json('null')))]",
+    "keyVaultSubnetId": "[resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))]",
+    "keyVaultNewURL": "[uri(variables('_artifactsLocation'), concat('nestedtemplates/key-vault-new.json', parameters('_artifactsLocationSasToken')))]",
     "installationType": "vmss",
     "upgrading": "[equals(parameters('upgrading'), 'yes')]",
     "_artifactsLocation": "[if(contains(parameters('_artifactsLocation'),'raw.githubusercontent.com/CheckPointSW/CloudGuardIaaS/master/azure/templates/marketplace'),'https://raw.githubusercontent.com/CheckPointSW/CloudGuardIaaS/master/azure/templates/',parameters('_artifactsLocation'))]",
@@ -2034,6 +2082,46 @@
       ]
     },
     {
+      "condition": "[variables('storeSecretsInKeyVault')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "keyVaultNew",
+      "dependsOn": [
+        "[variables('vnetID')]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "templateLink": {
+          "uri": "[variables('keyVaultNewURL')]",
+          "contentVersion": "1.0.0.0"
+        },
+        "parameters": {
+          "location": {
+            "value": "[variables('location')]"
+          },
+          "keyVaultName": {
+            "value": "[variables('keyVaultName')]"
+          },
+          "secretNames": {
+            "value": {
+              "sicKey": "sic-key"
+            }
+          },
+          "secretValues": {
+            "value": {
+              "sicKey": "[parameters('sicKey')]"
+            }
+          },
+          "privateEndpointSubnetId": {
+            "value": "[if(variables('keyVaultPrivate'), variables('keyVaultSubnetId'), '')]"
+          },
+          "tagsByResource": {
+            "value": "[parameters('tagsByResource')]"
+          }
+        }
+      }
+    },
+    {
       "condition": "[equals(variables('customMetrics'), 'yes')]",
       "apiVersion": "2020-04-01-preview",
       "type": "Microsoft.Authorization/roleAssignments",
@@ -2329,11 +2417,12 @@
       "name": "[parameters('vmName')]",
       "location": "[variables('location')]",
       "extendedLocation": "[if(empty(variables('extendedLocation')), null(), variables('extendedLocation'))]",
-      "identity": "[if(equals(variables('customMetrics'), 'yes'), variables('identity'), json('null'))]",
+      "identity": "[variables('vmssIdentity')]",
       "zones": "[if(equals(parameters('availabilityZonesChoice'), 'Yes'), if(greater(length(parameters('availabilityZones')), 0), parameters('availabilityZones'), createArray('1', '2', '3')), json('null'))]",
       "tags": "[union(variables('vmssTags'),if(contains(parameters('tagsByResource'), 'Microsoft.Compute/virtualMachineScaleSets'), parameters('tagsByResource')['Microsoft.Compute/virtualMachineScaleSets'], json('{}')),json('{\"LegacyVMNVA\": \"\"}'))]",
       "dependsOn": [
         "[resourceId('Microsoft.Resources/deployments', 'validateExtendedZoneParameters')]",
+        "[resourceId('Microsoft.Resources/deployments', 'keyVaultNew')]",
         "[variables('vnetID')]",
         "[variables('storageAccountId')]",
         "[variables('customImageId')]",
@@ -2354,7 +2443,7 @@
         "platformFaultDomainCount": "[if(variables('isFlexible'), if(equals(parameters('availabilityZonesChoice'), 'Yes'), 1, parameters('platformFaultDomainCount')), json('null'))]",
         "upgradePolicy": "[if(variables('isFlexible'), json('null'), json('{\"mode\": \"Manual\"}'))]",
         "virtualMachineProfile": {
-          "UserData": "[base64(concat(variables('customData'), '\n', 'vnet=\"', if(variables('dualstackNewVnet'), parameters('virtualNetworkAddressPrefixes')[0], if(equals(parameters('vnetNewOrExisting'), 'new'), reference(variables('networkNewDeploymentName')).outputs.vnetAddressPrefixes.value[0], reference(variables('networkExistingDeploymentName')).outputs.vnetAddressPrefixes.value[0])), '\"', '\n' ))]",
+          "UserData": "[base64(concat(variables('customData'), if(variables('storeSecretsInKeyVault'), reference('keyVaultNew').outputs.cloudConfigVariables.value, ''), '\n', 'vnet=\"', if(variables('dualstackNewVnet'), parameters('virtualNetworkAddressPrefixes')[0], if(equals(parameters('vnetNewOrExisting'), 'new'), reference(variables('networkNewDeploymentName')).outputs.vnetAddressPrefixes.value[0], reference(variables('networkExistingDeploymentName')).outputs.vnetAddressPrefixes.value[0])), '\"', '\n' ))]",
           "storageProfile": {
             "osDisk": {
               "caching": "ReadWrite",
@@ -2370,7 +2459,7 @@
             "adminPassword": "[parameters('adminPassword')]",
             "adminUsername": "[concat('not','used')]",
             "computerNamePrefix": "[toLower(parameters('vmName'))]",
-            "customData": "[base64(concat(variables('customData'), '\n', 'vnet=\"', if(variables('dualstackNewVnet'), parameters('virtualNetworkAddressPrefixes')[0], if(equals(parameters('vnetNewOrExisting'), 'new'), reference(variables('networkNewDeploymentName')).outputs.vnetAddressPrefixes.value[0], reference(variables('networkExistingDeploymentName')).outputs.vnetAddressPrefixes.value[0])), '\"', '\n' ))]",
+            "customData": "[base64(concat(variables('customData'), if(variables('storeSecretsInKeyVault'), reference('keyVaultNew').outputs.cloudConfigVariables.value, ''), '\n', 'vnet=\"', if(variables('dualstackNewVnet'), parameters('virtualNetworkAddressPrefixes')[0], if(equals(parameters('vnetNewOrExisting'), 'new'), reference(variables('networkNewDeploymentName')).outputs.vnetAddressPrefixes.value[0], reference(variables('networkExistingDeploymentName')).outputs.vnetAddressPrefixes.value[0])), '\"', '\n' ))]",
             "linuxConfiguration": "[variables('linuxConfiguration')]"
           },
           "networkProfile": "[union(if(variables('isFlexible'), createObject('networkApiVersion', '2020-11-01'), createObject()), createObject('networkInterfaceConfigurations', createArray(createObject('name', 'eth0', 'properties', createObject('primary', true(), 'enableIPForwarding', true(), 'enableAcceleratedNetworking', true(), 'networkSecurityGroup', if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG')), 'ipConfigurations', take(createArray(createObject('name', 'ipconfig1', 'properties', createObject('privateIPAddressVersion', json('null'), 'publicIpAddressConfiguration', if(equals(parameters('instanceLevelPublicIPv4'), 'yes'), variables('useIpPrefix'), json('null')), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))), 'loadBalancerBackendAddressPools', if(variables('dualstackNewVnet'), createArray(createObject('id', resourceId('Microsoft.Network/loadBalancers/backendAddressPools', variables('elbNameV4'), variables('elbBEAddressPoolNameV4')))), if(empty(reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.elbId.value), json('null'), reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.elbBEAddressPoolProperties.value)))), createObject('name', 'ipconfig1-v6', 'properties', createObject('privateIPAddressVersion', 'IPv6', 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet1Name'))), 'loadBalancerBackendAddressPools', variables('elbBEAddressPoolPropertiesV6')))), if(variables('enableIpv6'), 2, 1)))), createObject('name', 'eth1', 'properties', createObject('primary', false(), 'enableIPForwarding', true(), 'enableAcceleratedNetworking', true(), 'networkSecurityGroup', if(parameters('deployNewNSG'), variables('NewNsgReference'), parameters('ExistingNSG')), 'ipConfigurations', take(createArray(createObject('name', 'ipconfig2', 'properties', createObject('privateIPAddressVersion', json('null'), 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet2Name'))), 'loadBalancerBackendAddressPools', if(variables('dualstackNewVnet'), createArray(createObject('id', resourceId('Microsoft.Network/loadBalancers/backendAddressPools', variables('ilbNameV4'), variables('ilbBEAddressPoolNameV4')))), if(empty(reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.ilbId.value), json('null'), reference(variables('loadBalancerSetupId'), '2020-06-01').outputs.ilbBEAddressPoolProperties.value)))), createObject('name', 'ipconfig2-v6', 'properties', createObject('privateIPAddressVersion', 'IPv6', 'publicIpAddressConfiguration', json('null'), 'subnet', createObject('id', resourceId(variables('vnetRGName'), 'Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnet2Name'))), 'loadBalancerBackendAddressPools', variables('ilbBEAddressPoolPropertiesV6')))), if(variables('enableIpv6'), 2, 1)))))))]",

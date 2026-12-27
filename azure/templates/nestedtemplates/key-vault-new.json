@@ -1,0 +1,155 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Location of the Key Vault and the identity"
+      }
+    },
+    "keyVaultName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Key Vault, also used for the user-assigned managed identity that reads its secrets"
+      }
+    },
+    "secretNames": {
+      "type": "object",
+      "metadata": {
+        "description": "Secrets the VMs read at first boot, as an object of custom data variable name (for example sicKey) to Key Vault secret name"
+      }
+    },
+    "secretValues": {
+      "type": "secureObject",
+      "metadata": {
+        "description": "Secret values, keyed like secretNames"
+      }
+    },
+    "privateEndpointSubnetId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Subnet ID for a private endpoint to the Key Vault. When set, public network access to the Key Vault is disabled. No private DNS zone is created: the VMs get the endpoint IP and connect to it directly"
+      }
+    },
+    "tagsByResource": {
+      "type": "object",
+      "defaultValue": {}
+    }
+  },
+  "variables": {
+    "private": "[not(empty(parameters('privateEndpointSubnetId')))]",
+    "privateEndpointName": "[concat(parameters('keyVaultName'), '-pe')]",
+    "secrets": "[items(parameters('secretNames'))]",
+    "keyVaultId": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+    "keyVaultUri": "[concat('https://', parameters('keyVaultName'), environment().suffixes.keyvaultDns, '/')]",
+    "identityId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('keyVaultName'))]",
+    "keyVaultSecretsUserRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[parameters('keyVaultName')]",
+      "location": "[parameters('location')]",
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.ManagedIdentity/userAssignedIdentities'), parameters('tagsByResource')['Microsoft.ManagedIdentity/userAssignedIdentities'], json('{}')) ]"
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults",
+      "apiVersion": "2023-07-01",
+      "name": "[parameters('keyVaultName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "tenantId": "[subscription().tenantId]",
+        "sku": {
+          "family": "A",
+          "name": "standard"
+        },
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 7,
+        "publicNetworkAccess": "[if(variables('private'), 'Disabled', 'Enabled')]"
+      },
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.KeyVault/vaults'), parameters('tagsByResource')['Microsoft.KeyVault/vaults'], json('{}')) ]"
+    },
+    {
+      "copy": {
+        "name": "secrets",
+        "count": "[length(variables('secrets'))]"
+      },
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2023-07-01",
+      "name": "[concat(parameters('keyVaultName'), '/', variables('secrets')[copyIndex()].value)]",
+      "dependsOn": [
+        "[variables('keyVaultId')]"
+      ],
+      "properties": {
+        "value": "[parameters('secretValues')[variables('secrets')[copyIndex()].key]]"
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('keyVaultName'))]",
+      "name": "[guid(variables('keyVaultId'), variables('identityId'), variables('keyVaultSecretsUserRole'))]",
+      "dependsOn": [
+        "[variables('keyVaultId')]",
+        "[variables('identityId')]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[variables('keyVaultSecretsUserRole')]",
+        "principalId": "[reference(variables('identityId'), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[variables('private')]",
+      "type": "Microsoft.Network/privateEndpoints",
+      "apiVersion": "2023-09-01",
+      "name": "[variables('privateEndpointName')]",
+      "location": "[parameters('location')]",
+      "dependsOn": [
+        "[variables('keyVaultId')]"
+      ],
+      "properties": {
+        "subnet": {
+          "id": "[parameters('privateEndpointSubnetId')]"
+        },
+        "privateLinkServiceConnections": [
+          {
+            "name": "[variables('privateEndpointName')]",
+            "properties": {
+              "privateLinkServiceId": "[variables('keyVaultId')]",
+              "groupIds": [
+                "vault"
+              ]
+            }
+          }
+        ]
+      },
+      "tags": "[ if(contains(parameters('tagsByResource'), 'Microsoft.Network/privateEndpoints'), parameters('tagsByResource')['Microsoft.Network/privateEndpoints'], json('{}')) ]"
+    }
+  ],
+  "outputs": {
+    "identityId": {
+      "type": "string",
+      "value": "[variables('identityId')]"
+    },
+    "identityClientId": {
+      "type": "string",
+      "value": "[reference(variables('identityId'), '2023-01-31').clientId]"
+    },
+    "privateIp": {
+      "type": "string",
+      "value": "[if(variables('private'), reference(resourceId('Microsoft.Network/privateEndpoints', variables('privateEndpointName')), '2023-09-01').customDnsConfigs[0].ipAddresses[0], '')]"
+    },
+    "cloudConfigVariables": {
+      "type": "string",
+      "metadata": {
+        "description": "Custom data lines the VMs need to read the secrets at first boot: <variable>SecretUri per secret, keyVaultPrivateIp and keyVaultIdentityClientId"
+      },
+      "value": "[concat(join(map(variables('secrets'), lambda('secret', format('{0}SecretUri=\"{1}secrets/{2}\"\n', lambdaVariables('secret').key, variables('keyVaultUri'), lambdaVariables('secret').value))), ''), 'keyVaultPrivateIp=\"', if(variables('private'), reference(resourceId('Microsoft.Network/privateEndpoints', variables('privateEndpointName')), '2023-09-01').customDnsConfigs[0].ipAddresses[0], ''), '\"\n', 'keyVaultIdentityClientId=\"', reference(variables('identityId'), '2023-01-31').clientId, '\"\n')]"
+    }
+  }
+}
