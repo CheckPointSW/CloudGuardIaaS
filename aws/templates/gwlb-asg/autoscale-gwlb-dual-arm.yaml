@@ -480,7 +480,7 @@ Parameters:
     Default: ''
   GatewayVersion:
     Type: String
-    Default: R82-PAYG-NGTX
+    Default: R82.10-PAYG-NGTX
     AllowedValues:
       - R81.20-BYOL
       - R81.20-PAYG-NGTP
